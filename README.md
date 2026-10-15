@@ -119,6 +119,34 @@ Para Pessoa Física, envie `dataNascimento` quando conhecida. Caso ela seja desc
 envie `dataNascimento: null` e `idadeInformada` com um inteiro maior ou igual a zero. O response
 continua expondo somente `idade`: calculada pela data ou preenchida pela idade informada.
 
+## Tipos de despesa
+
+Os endpoints de tipos de despesa exigem JWT e aceitam os perfis `ADMINISTRADOR`,
+`ATENDIMENTO_GESTAO` e `COLABORADOR`. O perfil `PROFESSOR_INSTRUTOR` não possui acesso.
+
+```text
+GET   /api/tipos-despesa?busca=&status=
+GET   /api/tipos-despesa/{id}
+POST  /api/tipos-despesa
+PUT   /api/tipos-despesa/{id}
+PATCH /api/tipos-despesa/{id}/inativar
+PATCH /api/tipos-despesa/{id}/reativar
+```
+
+`busca` pesquisa parcialmente pelo nome sem diferenciar letras maiúsculas e minúsculas.
+`status` aceita `true` ou `false`; quando omitido, a listagem inclui ativos e inativos.
+O corpo de cadastro e alteração possui o formato:
+
+```json
+{
+  "nome": "Contas de consumo",
+  "descricao": "Energia elétrica, água e telefonia"
+}
+```
+
+O nome é obrigatório e único em todo o cadastro. Não existe exclusão física: a
+inativação registra `dataInativacao`, e a reativação limpa essa data.
+
 ## Famílias e atendimento de idosas
 
 Os endpoints de Família e de atendimentos exigem JWT e perfil `ADMINISTRADOR` ou
@@ -216,6 +244,7 @@ Para executar o fluxo completo, abra o **Collection Runner** e mantenha a ordem 
 5. Famílias
 6. Atendimento da idosa
 7. Inativação
+8. Tipos de despesa
 
 O primeiro setup aceita `201 Created` em banco vazio ou `409 Conflict` quando o administrador
 `admin` já existe. Para repetir todos os casos positivos, o banco deve possuir esse administrador

@@ -20,6 +20,7 @@
     { "key": "membroId", "value": "" },
     { "key": "familiaId", "value": "" },
     { "key": "atendimentoId", "value": "" },
+    { "key": "tipoDespesaId", "value": "" },
     { "key": "usuarioTeste", "value": "" },
     { "key": "senhaTeste", "value": "teste1234" },
     { "key": "cpfTeste", "value": "" },
@@ -437,6 +438,54 @@
         {
           "name": "Reativar pessoa jurídica",
           "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/pessoas/{{juridicaId}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "08 - Tipos de despesa",
+      "item": [
+        {
+          "name": "Cadastrar tipo de despesa",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Contas de consumo\",\"descricao\":\"Energia, água e telefonia\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/tipos-despesa"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Tipo de despesa criado', () => pm.response.to.have.status(201));",
+            "const body = pm.response.json(); pm.collectionVariables.set('tipoDespesaId', body.id); pm.expect(body.status).to.eql(true);"
+          ] } }]
+        },
+        {
+          "name": "Listar e buscar tipos de despesa",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/tipos-despesa?busca=consumo&status=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca retorna tipo ativo', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;"] } }]
+        },
+        {
+          "name": "Editar tipo de despesa",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Contas de consumo\",\"descricao\":\"Energia elétrica e água\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/tipos-despesa/{{tipoDespesaId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Tipo de despesa atualizado', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().descricao).to.eql('Energia elétrica e água');"] } }]
+        },
+        {
+          "name": "Inativar tipo de despesa",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/tipos-despesa/{{tipoDespesaId}}/inativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Inativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Consultar tipo de despesa inativo",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/tipos-despesa/{{tipoDespesaId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Tipo inativo permanece consultável', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().status).to.eql(false);", "pm.expect(pm.response.json().dataInativacao).to.not.eql(null);"] } }]
+        },
+        {
+          "name": "Reativar tipo de despesa",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/tipos-despesa/{{tipoDespesaId}}/reativar" },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
         }
       ]
