@@ -58,6 +58,8 @@ public class SecurityConfig {
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
                         .requestMatchers("/api/familias/**", "/api/atendimentos/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO")
+                        .requestMatchers("/api/tipos-despesa/**")
+                        .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
