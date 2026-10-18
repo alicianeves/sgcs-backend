@@ -147,7 +147,7 @@ O corpo de cadastro e alteração possui o formato:
 O nome é obrigatório e único em todo o cadastro. Não existe exclusão física: a
 inativação registra `dataInativacao`, e a reativação limpa essa data.
 
-## Agenda institucional
+## Agenda
 
 Todos os perfis autenticados podem utilizar a agenda. Cada evento pertence ao usuário
 indicado pelo `pessoaId` do JWT. Eventos `PUBLICO` são visíveis para todos; eventos
@@ -170,18 +170,21 @@ Exemplo de evento de dia inteiro:
   "titulo": "Aniversário do Centro Social",
   "tipo": "DATA_COMEMORATIVA",
   "publicoAlvo": "Comunidade",
-  "dataEvento": "2026-11-10",
+  "dataInicio": "2026-11-10",
+  "horarioInicio": null,
+  "dataFim": "2026-11-10",
+  "horarioFim": null,
   "diaInteiro": true,
-  "horario": null,
   "local": "Centro Social",
   "descricao": "Programação comemorativa",
   "visibilidade": "PUBLICO"
 }
 ```
 
-Quando `diaInteiro` for `false`, `horario` será obrigatório. A listagem aplica os
-filtros de forma inclusiva e nunca retorna eventos privados de outro usuário. Não existe
-exclusão física de eventos.
+Quando `diaInteiro` for `false`, as datas e os horários de início e fim são obrigatórios,
+e o fim deve ser posterior ao início. Eventos de dia inteiro usam uma única data e mantêm
+os horários nulos. Os filtros de período retornam eventos que se sobrepõem ao intervalo
+consultado e nunca expõem eventos privados de outro usuário. Não existe exclusão física.
 
 ## Famílias e atendimento de idosas
 
@@ -281,7 +284,7 @@ Para executar o fluxo completo, abra o **Collection Runner** e mantenha a ordem 
 6. Atendimento da idosa
 7. Inativação
 8. Tipos de despesa
-9. Agenda institucional
+9. Agenda
 
 O primeiro setup aceita `201 Created` em banco vazio ou `409 Conflict` quando o administrador
 `admin` já existe. Para repetir todos os casos positivos, o banco deve possuir esse administrador
