@@ -529,6 +529,51 @@
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Evento reativado', () => pm.response.to.have.status(204));"] } }]
         }
       ]
+    },
+    {
+      "name": "10 - Oficinas",
+      "item": [
+        {
+          "name": "Cadastrar oficina",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Artesanato\",\"descricao\":\"Atividades manuais e produção de peças.\",\"participacaoObrigatoria\":false}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/oficinas"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Oficina criada', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('oficinaId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Listar e filtrar oficinas",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/oficinas?busca=art&status=true&participacaoObrigatoria=false" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca de oficinas retorna 200', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;"] } }]
+        },
+        {
+          "name": "Consultar oficina",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Consulta da oficina retorna 200', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().turmas).to.be.an('array').that.is.empty;"] } }]
+        },
+        {
+          "name": "Editar oficina",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Artesanato criativo\",\"descricao\":null,\"participacaoObrigatoria\":true}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Oficina atualizada', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().participacaoObrigatoria).to.eql(true);"] } }]
+        },
+        {
+          "name": "Inativar oficina",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/inativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Inativação da oficina retorna 204', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar oficina",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação da oficina retorna 204', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
     }
   ]
 }

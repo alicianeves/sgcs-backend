@@ -147,6 +147,37 @@ O corpo de cadastro e alteração possui o formato:
 O nome é obrigatório e único em todo o cadastro. Não existe exclusão física: a
 inativação registra `dataInativacao`, e a reativação limpa essa data.
 
+## Oficinas do Projeto Reviver
+
+Os endpoints de oficinas exigem JWT e aceitam os perfis `ADMINISTRADOR`,
+`ATENDIMENTO_GESTAO` e `COLABORADOR`. O perfil `PROFESSOR_INSTRUTOR` não possui acesso.
+
+```text
+GET   /api/oficinas?busca=&status=&participacaoObrigatoria=
+GET   /api/oficinas/{id}
+POST  /api/oficinas
+PUT   /api/oficinas/{id}
+PATCH /api/oficinas/{id}/inativar
+PATCH /api/oficinas/{id}/reativar
+```
+
+`busca` pesquisa parcialmente pelo nome sem diferenciar letras maiúsculas e minúsculas.
+Os filtros `status` e `participacaoObrigatoria` aceitam `true` ou `false`. O corpo de
+cadastro e alteração possui o formato:
+
+```json
+{
+  "nome": "Artesanato",
+  "descricao": "Atividades manuais e produção de peças.",
+  "participacaoObrigatoria": false
+}
+```
+
+O nome é obrigatório e único em todo o cadastro. A consulta individual expõe
+`quantidadeTurmas: 0` e `turmas: []` até a implementação do domínio de Turmas.
+Não existe exclusão física: a inativação registra `dataInativacao`, e a reativação
+limpa essa data.
+
 ## Agenda
 
 Todos os perfis autenticados podem utilizar a agenda. Cada evento pertence ao usuário
@@ -285,6 +316,7 @@ Para executar o fluxo completo, abra o **Collection Runner** e mantenha a ordem 
 7. Inativação
 8. Tipos de despesa
 9. Agenda
+10. Oficinas
 
 O primeiro setup aceita `201 Created` em banco vazio ou `409 Conflict` quando o administrador
 `admin` já existe. Para repetir todos os casos positivos, o banco deve possuir esse administrador
