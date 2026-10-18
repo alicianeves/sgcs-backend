@@ -1,0 +1,21 @@
+CREATE TABLE evento (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    titulo VARCHAR(150) NOT NULL,
+    tipo VARCHAR(30) NOT NULL,
+    publico_alvo VARCHAR(150),
+    data_evento DATE NOT NULL,
+    dia_inteiro BIT(1) NOT NULL,
+    horario TIME,
+    local VARCHAR(150),
+    descricao VARCHAR(1000),
+    visibilidade VARCHAR(20) NOT NULL,
+    proprietario_id BIGINT NOT NULL,
+    status BIT(1) NOT NULL,
+    data_criacao DATETIME(6) NOT NULL,
+    data_inativacao DATETIME(6),
+    PRIMARY KEY (id),
+    CONSTRAINT fk_evento_proprietario FOREIGN KEY (proprietario_id) REFERENCES fisica (id),
+    INDEX idx_evento_data (data_evento),
+    INDEX idx_evento_proprietario (proprietario_id),
+    INDEX idx_evento_visibilidade_status (visibilidade, status)
+);
