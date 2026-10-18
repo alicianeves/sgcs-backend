@@ -98,9 +98,27 @@ class EventoHttpIntegrationTests {
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isUnprocessableContent());
 
+        Map<String, Object> atravessaMes = evento("Virada do mês", "PUBLICO", false, "23:00");
+        atravessaMes.put("dataInicio", "2026-10-31");
+        atravessaMes.put("dataFim", "2026-11-01");
+        atravessaMes.put("horarioFim", "01:00");
+        mockMvc.perform(post("/api/eventos").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(atravessaMes)))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/eventos?dataInicio=2026-11-01&dataFim=2026-11-01")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].titulo").value("Virada do mês"));
+
         Map<String, Object> semHorario = evento("Sem horário", "PUBLICO", false, null);
         mockMvc.perform(post("/api/eventos").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON).content(json(semHorario)))
+                .andExpect(status().isUnprocessableContent());
+
+        Map<String, Object> fimInvalido = evento("Fim inválido", "PUBLICO", false, "10:00");
+        fimInvalido.put("horarioFim", "10:00");
+        mockMvc.perform(post("/api/eventos").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(fimInvalido)))
                 .andExpect(status().isUnprocessableContent());
 
         mockMvc.perform(patch("/api/eventos/{id}/inativar", futuro).header("Authorization", bearer(adminToken)))
@@ -148,9 +166,11 @@ class EventoHttpIntegrationTests {
         dados.put("titulo", titulo);
         dados.put("tipo", titulo.contains("Atividade") ? "ATIVIDADE" : "REUNIAO");
         dados.put("publicoAlvo", "Comunidade");
-        dados.put("dataEvento", "2026-11-10");
+        dados.put("dataInicio", "2026-11-10");
+        dados.put("horarioInicio", horario);
+        dados.put("dataFim", "2026-11-10");
+        dados.put("horarioFim", horario == null ? null : "11:00");
         dados.put("diaInteiro", diaInteiro);
-        dados.put("horario", horario);
         dados.put("local", "Centro Social");
         dados.put("descricao", "Descrição do compromisso");
         dados.put("visibilidade", visibilidade);

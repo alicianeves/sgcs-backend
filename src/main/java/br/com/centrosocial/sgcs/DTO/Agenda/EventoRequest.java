@@ -13,9 +13,11 @@ public record EventoRequest(
         @NotBlank @Size(max = 150) String titulo,
         @NotNull TipoEvento tipo,
         @Size(max = 150) String publicoAlvo,
-        @NotNull LocalDate dataEvento,
+        @NotNull LocalDate dataInicio,
+        LocalTime horarioInicio,
+        @NotNull LocalDate dataFim,
+        LocalTime horarioFim,
         @NotNull Boolean diaInteiro,
-        LocalTime horario,
         @Size(max = 150) String local,
         @Size(max = 1000) String descricao,
         @NotNull VisibilidadeEvento visibilidade

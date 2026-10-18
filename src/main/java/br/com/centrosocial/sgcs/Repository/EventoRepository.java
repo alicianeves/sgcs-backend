@@ -17,11 +17,11 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             where (e.visibilidade = br.com.centrosocial.sgcs.Models.Agenda.VisibilidadeEvento.PUBLICO or p.id = :usuarioId)
               and (:busca is null or lower(e.titulo) like lower(concat('%', :busca, '%')))
               and (:tipo is null or e.tipo = :tipo)
-              and (:dataInicio is null or e.dataEvento >= :dataInicio)
-              and (:dataFim is null or e.dataEvento <= :dataFim)
+              and (:dataInicio is null or e.dataFim >= :dataInicio)
+              and (:dataFim is null or e.dataInicio <= :dataFim)
               and (:status is null or e.status = :status)
               and (:visibilidade is null or e.visibilidade = :visibilidade)
-            order by e.dataEvento, e.diaInteiro desc, e.horario, lower(e.titulo), e.id
+            order by e.dataInicio, e.diaInteiro desc, e.horarioInicio, lower(e.titulo), e.id
             """)
     List<Evento> buscarVisiveis(@Param("usuarioId") Long usuarioId,
                                 @Param("busca") String busca,

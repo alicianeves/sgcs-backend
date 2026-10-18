@@ -25,12 +25,17 @@ public class Evento {
     private String publicoAlvo;
 
     @Column(nullable = false)
-    private LocalDate dataEvento;
+    private LocalDate dataInicio;
+
+    private LocalTime horarioInicio;
+
+    @Column(nullable = false)
+    private LocalDate dataFim;
+
+    private LocalTime horarioFim;
 
     @Column(nullable = false)
     private boolean diaInteiro;
-
-    private LocalTime horario;
 
     @Column(length = 150)
     private String local;
@@ -62,12 +67,16 @@ public class Evento {
     public void setTipo(TipoEvento tipo) { this.tipo = tipo; }
     public String getPublicoAlvo() { return publicoAlvo; }
     public void setPublicoAlvo(String publicoAlvo) { this.publicoAlvo = publicoAlvo; }
-    public LocalDate getDataEvento() { return dataEvento; }
-    public void setDataEvento(LocalDate dataEvento) { this.dataEvento = dataEvento; }
+    public LocalDate getDataInicio() { return dataInicio; }
+    public void setDataInicio(LocalDate dataInicio) { this.dataInicio = dataInicio; }
+    public LocalTime getHorarioInicio() { return horarioInicio; }
+    public void setHorarioInicio(LocalTime horarioInicio) { this.horarioInicio = horarioInicio; }
+    public LocalDate getDataFim() { return dataFim; }
+    public void setDataFim(LocalDate dataFim) { this.dataFim = dataFim; }
+    public LocalTime getHorarioFim() { return horarioFim; }
+    public void setHorarioFim(LocalTime horarioFim) { this.horarioFim = horarioFim; }
     public boolean isDiaInteiro() { return diaInteiro; }
     public void setDiaInteiro(boolean diaInteiro) { this.diaInteiro = diaInteiro; }
-    public LocalTime getHorario() { return horario; }
-    public void setHorario(LocalTime horario) { this.horario = horario; }
     public String getLocal() { return local; }
     public void setLocal(String local) { this.local = local; }
     public String getDescricao() { return descricao; }

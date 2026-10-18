@@ -84,8 +84,14 @@ public class EventoService {
     }
 
     private void validar(EventoRequest request) {
-        if (!request.diaInteiro() && request.horario() == null) {
-            throw new BusinessException("Informe o horário ou marque o evento como dia todo.");
+        if (request.diaInteiro()) return;
+        if (request.horarioInicio() == null || request.horarioFim() == null) {
+            throw new BusinessException("Informe os horários de início e fim ou marque o evento como dia todo.");
+        }
+        LocalDateTime inicio = LocalDateTime.of(request.dataInicio(), request.horarioInicio());
+        LocalDateTime fim = LocalDateTime.of(request.dataFim(), request.horarioFim());
+        if (!fim.isAfter(inicio)) {
+            throw new BusinessException("O fim do evento deve ser posterior ao início.");
         }
     }
 
@@ -93,9 +99,11 @@ public class EventoService {
         evento.setTitulo(request.titulo().trim());
         evento.setTipo(request.tipo());
         evento.setPublicoAlvo(normalizar(request.publicoAlvo()));
-        evento.setDataEvento(request.dataEvento());
+        evento.setDataInicio(request.dataInicio());
+        evento.setDataFim(request.diaInteiro() ? request.dataInicio() : request.dataFim());
         evento.setDiaInteiro(request.diaInteiro());
-        evento.setHorario(request.diaInteiro() ? null : request.horario());
+        evento.setHorarioInicio(request.diaInteiro() ? null : request.horarioInicio());
+        evento.setHorarioFim(request.diaInteiro() ? null : request.horarioFim());
         evento.setLocal(normalizar(request.local()));
         evento.setDescricao(normalizar(request.descricao()));
         evento.setVisibilidade(request.visibilidade());
@@ -117,7 +125,8 @@ public class EventoService {
 
     private EventoResponse toResponse(Evento evento, Long usuarioId) {
         return new EventoResponse(evento.getId(), evento.getTitulo(), evento.getTipo(), evento.getPublicoAlvo(),
-                evento.getDataEvento(), evento.isDiaInteiro(), evento.getHorario(), evento.getLocal(),
+                evento.getDataInicio(), evento.getHorarioInicio(), evento.getDataFim(), evento.getHorarioFim(),
+                evento.isDiaInteiro(), evento.getLocal(),
                 evento.getDescricao(), evento.getVisibilidade(), evento.getProprietario().getId(),
                 evento.getProprietario().getNome(), evento.getProprietario().getId().equals(usuarioId),
                 evento.isStatus(), evento.getDataCriacao(), evento.getDataInativacao());
