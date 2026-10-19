@@ -1,6 +1,7 @@
 package br.com.centrosocial.sgcs.Repository;
 
 import br.com.centrosocial.sgcs.Models.Pessoa.Fisica;
+import br.com.centrosocial.sgcs.Models.Pessoa.Perfil;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
@@ -24,4 +25,14 @@ public interface FisicaRepository extends JpaRepository<Fisica, Long> {
             """)
     List<Fisica> buscar(@Param("busca") String busca, @Param("documento") String documento,
                         @Param("status") boolean status);
+
+    @Query("""
+            select f from Fisica f
+            where f.status = true
+              and f.usuario is not null
+              and f.perfil = :perfil
+              and (:busca is null or lower(f.nome) like lower(concat('%', :busca, '%')))
+            order by lower(f.nome), f.id
+            """)
+    List<Fisica> buscarInstrutoresAtivos(@Param("perfil") Perfil perfil, @Param("busca") String busca);
 }
