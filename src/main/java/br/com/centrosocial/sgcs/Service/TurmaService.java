@@ -40,8 +40,20 @@ public class TurmaService {
     }
 
     @Transactional(readOnly = true)
+    public List<TurmaResponse> listarTodas(String busca, Long oficinaId, Boolean status) {
+        return turmaRepository.buscarTodas(normalizar(busca), oficinaId, status).stream()
+                .map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
     public TurmaResponse buscarPorId(Long oficinaId, Long turmaId) {
         return toResponse(buscarTurma(oficinaId, turmaId));
+    }
+
+    @Transactional(readOnly = true)
+    public TurmaResponse buscarPorId(Long turmaId) {
+        return toResponse(turmaRepository.findById(turmaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Turma não encontrada.")));
     }
 
     @Transactional(readOnly = true)

@@ -39,6 +39,28 @@ public interface TurmaRepository extends JpaRepository<Turma, Long> {
                        @Param("status") Boolean status);
 
     @Query("""
+            select t from Turma t
+            join fetch t.oficina o
+            join fetch t.instrutor
+            where (:oficinaId is null or o.id = :oficinaId)
+              and (:status is null or t.status = :status)
+              and (:busca is null or lower(t.identificacao) like lower(concat('%', :busca, '%')))
+            order by lower(o.nome),
+                case t.diaSemana
+                    when br.com.centrosocial.sgcs.Models.ProjetoReviver.DiaSemana.SEGUNDA_FEIRA then 1
+                    when br.com.centrosocial.sgcs.Models.ProjetoReviver.DiaSemana.TERCA_FEIRA then 2
+                    when br.com.centrosocial.sgcs.Models.ProjetoReviver.DiaSemana.QUARTA_FEIRA then 3
+                    when br.com.centrosocial.sgcs.Models.ProjetoReviver.DiaSemana.QUINTA_FEIRA then 4
+                    when br.com.centrosocial.sgcs.Models.ProjetoReviver.DiaSemana.SEXTA_FEIRA then 5
+                    when br.com.centrosocial.sgcs.Models.ProjetoReviver.DiaSemana.SABADO then 6
+                    else 7 end,
+                t.horarioInicio, lower(t.identificacao), t.id
+            """)
+    List<Turma> buscarTodas(@Param("busca") String busca,
+                            @Param("oficinaId") Long oficinaId,
+                            @Param("status") Boolean status);
+
+    @Query("""
             select (count(t) > 0) from Turma t
             where t.instrutor.id = :instrutorId
               and t.diaSemana = :diaSemana
