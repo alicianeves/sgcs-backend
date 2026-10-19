@@ -114,6 +114,23 @@ class TurmaHttpIntegrationTests {
         postTurma(oficina, turma("Conflitante", "SEGUNDA_FEIRA", "09:30", "10:30", instrutorId))
                 .andExpect(status().isUnprocessableEntity());
         cadastrarTurma(oficina, "Adjacente", "SEGUNDA_FEIRA", "10:00", "11:00", instrutorId);
+        long turmaEdicao = cadastrarTurma(oficina, "Turma editavel", "QUARTA_FEIRA", "08:00", "09:00", instrutorId);
+        mockMvc.perform(put("/api/oficinas/{oficinaId}/turmas/{turmaId}", oficina, turmaEdicao)
+                        .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(turma("Turma editavel", "SEGUNDA_FEIRA", "09:30", "10:30", instrutorId))))
+                .andExpect(status().isUnprocessableEntity());
+
+        long turmaReativacao = cadastrarTurma(oficina, "Turma reativavel", "QUINTA_FEIRA", "08:00", "09:00", instrutorId);
+        mockMvc.perform(patch("/api/oficinas/{oficinaId}/turmas/{turmaId}/inativar", oficina, turmaReativacao)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put("/api/oficinas/{oficinaId}/turmas/{turmaId}", oficina, turmaReativacao)
+                        .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(turma("Turma reativavel", "SEGUNDA_FEIRA", "09:30", "10:30", instrutorId))))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/oficinas/{oficinaId}/turmas/{turmaId}/reativar", oficina, turmaReativacao)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isUnprocessableEntity());
         postTurma(oficina, turma("Intervalo inválido", "SEXTA_FEIRA", "12:00", "12:00", instrutorId))
                 .andExpect(status().isUnprocessableEntity());
         postTurma(oficina, turma(" ", "SEXTA_FEIRA", "12:00", "13:00", instrutorId))
