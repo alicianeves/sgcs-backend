@@ -579,12 +579,12 @@
             "body": { "mode": "raw", "raw": "{\"identificacao\":\"Turma A - Manhã\",\"diaSemana\":\"SEGUNDA_FEIRA\",\"horarioInicio\":\"09:00\",\"horarioFim\":\"10:30\",\"instrutorId\":{{instrutorId}}}", "options": { "raw": { "language": "json" } } },
             "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Turma criada', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('turmaId', pm.response.json().id);"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Turma criada', () => pm.response.to.have.status(201));", "const turma = pm.response.json();", "pm.expect(turma.quantidadeParticipantes).to.eql(null);", "pm.collectionVariables.set('turmaId', turma.id);"] } }]
         },
         {
           "name": "Listar e filtrar turmas",
           "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas?busca=turma&status=true" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca de turmas retorna 200', () => pm.response.to.have.status(200));"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca de turmas retorna 200', () => pm.response.to.have.status(200));", "const turmas = pm.response.json();", "turmas.forEach(turma => pm.expect(turma.quantidadeParticipantes).to.eql(null));"] } }]
         },
         {
           "name": "Consultar turma",

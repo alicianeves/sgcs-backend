@@ -197,8 +197,9 @@ O corpo de cadastro e edição de turma é:
 
 A identificação é única por oficina. O instrutor deve ser um usuário ativo com perfil
 `PROFESSOR_INSTRUTOR` e não pode ter outra turma ativa sobreposta no mesmo dia. Uma
-oficina com turma ativa não pode ser inativada. A quantidade de participantes permanece
-zero até a implementação de Inscrições. Não existe exclusão física.
+oficina com turma ativa não pode ser inativada. `quantidadeParticipantes` é retornada como
+`null` enquanto o módulo de Inscrições não existir; depois, será uma contagem derivada das
+inscrições válidas, sem criar uma coluna no cadastro de Turma. Não existe exclusão física.
 
 ## Agenda
 
