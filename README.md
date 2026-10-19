@@ -149,8 +149,8 @@ inativação registra `dataInativacao`, e a reativação limpa essa data.
 
 ## Oficinas do Projeto Reviver
 
-Os endpoints de oficinas exigem JWT e aceitam os perfis `ADMINISTRADOR`,
-`ATENDIMENTO_GESTAO` e `COLABORADOR`. O perfil `PROFESSOR_INSTRUTOR` não possui acesso.
+As consultas de oficinas e turmas aceitam todos os perfis autenticados. Cadastro e
+alterações permanecem restritos a `ADMINISTRADOR`, `ATENDIMENTO_GESTAO` e `COLABORADOR`.
 
 ```text
 GET   /api/oficinas?busca=&status=&participacaoObrigatoria=
@@ -159,6 +159,13 @@ POST  /api/oficinas
 PUT   /api/oficinas/{id}
 PATCH /api/oficinas/{id}/inativar
 PATCH /api/oficinas/{id}/reativar
+GET   /api/oficinas/{oficinaId}/turmas?busca=&status=
+GET   /api/oficinas/{oficinaId}/turmas/{turmaId}
+POST  /api/oficinas/{oficinaId}/turmas
+PUT   /api/oficinas/{oficinaId}/turmas/{turmaId}
+PATCH /api/oficinas/{oficinaId}/turmas/{turmaId}/inativar
+PATCH /api/oficinas/{oficinaId}/turmas/{turmaId}/reativar
+GET   /api/projeto-reviver/instrutores?busca=
 ```
 
 `busca` pesquisa parcialmente pelo nome sem diferenciar letras maiúsculas e minúsculas.
@@ -173,10 +180,25 @@ cadastro e alteração possui o formato:
 }
 ```
 
-O nome é obrigatório e único em todo o cadastro. A consulta individual expõe
-`quantidadeTurmas: 0` e `turmas: []` até a implementação do domínio de Turmas.
-Não existe exclusão física: a inativação registra `dataInativacao`, e a reativação
-limpa essa data.
+O nome da oficina é obrigatório e único em todo o cadastro. A consulta individual e a
+listagem expõem a quantidade real de turmas vinculadas.
+
+O corpo de cadastro e edição de turma é:
+
+```json
+{
+  "identificacao": "Turma A - Manhã",
+  "diaSemana": "SEGUNDA_FEIRA",
+  "horarioInicio": "09:00",
+  "horarioFim": "10:30",
+  "instrutorId": 12
+}
+```
+
+A identificação é única por oficina. O instrutor deve ser um usuário ativo com perfil
+`PROFESSOR_INSTRUTOR` e não pode ter outra turma ativa sobreposta no mesmo dia. Uma
+oficina com turma ativa não pode ser inativada. A quantidade de participantes permanece
+zero até a implementação de Inscrições. Não existe exclusão física.
 
 ## Agenda
 

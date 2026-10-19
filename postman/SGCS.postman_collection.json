@@ -21,6 +21,9 @@
     { "key": "familiaId", "value": "" },
     { "key": "atendimentoId", "value": "" },
     { "key": "tipoDespesaId", "value": "" },
+    { "key": "oficinaId", "value": "" },
+    { "key": "turmaId", "value": "" },
+    { "key": "instrutorId", "value": "" },
     { "key": "usuarioTeste", "value": "" },
     { "key": "senhaTeste", "value": "teste1234" },
     { "key": "cpfTeste", "value": "" },
@@ -562,6 +565,51 @@
             "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Oficina atualizada', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().participacaoObrigatoria).to.eql(true);"] } }]
+        },
+        {
+          "name": "Listar professores disponíveis",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/projeto-reviver/instrutores" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Instrutores retornam 200', () => pm.response.to.have.status(200));", "const itens = pm.response.json();", "if (itens.length) pm.collectionVariables.set('instrutorId', itens[0].id);"] } }]
+        },
+        {
+          "name": "Cadastrar turma",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"identificacao\":\"Turma A - Manhã\",\"diaSemana\":\"SEGUNDA_FEIRA\",\"horarioInicio\":\"09:00\",\"horarioFim\":\"10:30\",\"instrutorId\":{{instrutorId}}}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Turma criada', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('turmaId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Listar e filtrar turmas",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas?busca=turma&status=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca de turmas retorna 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Consultar turma",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas/{{turmaId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Consulta da turma retorna 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Editar turma",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"identificacao\":\"Turma A - Manhã\",\"diaSemana\":\"TERCA_FEIRA\",\"horarioInicio\":\"09:00\",\"horarioFim\":\"10:30\",\"instrutorId\":{{instrutorId}}}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas/{{turmaId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Turma atualizada', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Inativar turma",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas/{{turmaId}}/inativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Turma inativada', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar turma",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas/{{turmaId}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Turma reativada', () => pm.response.to.have.status(204));"] } }]
         },
         {
           "name": "Inativar oficina",
