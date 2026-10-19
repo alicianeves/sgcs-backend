@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -60,7 +61,9 @@ public class SecurityConfig {
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO")
                         .requestMatchers("/api/tipos-despesa/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
-                        .requestMatchers("/api/oficinas/**")
+                        .requestMatchers(HttpMethod.GET, "/api/oficinas/**", "/api/projeto-reviver/instrutores")
+                        .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR", "PROFESSOR_INSTRUTOR")
+                        .requestMatchers("/api/oficinas/**", "/api/projeto-reviver/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
                         .requestMatchers("/api/eventos/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR", "PROFESSOR_INSTRUTOR")
