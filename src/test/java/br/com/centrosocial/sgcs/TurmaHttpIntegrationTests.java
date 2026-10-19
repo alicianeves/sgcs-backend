@@ -189,6 +189,51 @@ class TurmaHttpIntegrationTests {
         mockMvc.perform(get("/api/oficinas")).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void deveConsultarTodasAsTurmasComFiltrosOrdenacaoEPermissoes() throws Exception {
+        long yoga = cadastrarOficina("Yoga");
+        long artesanato = cadastrarOficina("Artesanato");
+        long turmaYoga = cadastrarTurma(yoga, "Turma Yoga", "QUARTA_FEIRA", "14:00", "15:00", instrutorId);
+        long turmaArtesanato = cadastrarTurma(artesanato, "Turma Artesanato", "TERCA_FEIRA", "09:00", "10:00", instrutorId);
+        long turmaInativa = cadastrarTurma(artesanato, "Turma Inativa", "SEXTA_FEIRA", "16:00", "17:00", instrutorId);
+        mockMvc.perform(patch("/api/oficinas/{oficinaId}/turmas/{turmaId}/inativar", artesanato, turmaInativa)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/turmas?busca=turma&status=true")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(turmaArtesanato))
+                .andExpect(jsonPath("$[0].oficinaNome").value("Artesanato"))
+                .andExpect(jsonPath("$[0].quantidadeParticipantes").value(nullValue()))
+                .andExpect(jsonPath("$[1].id").value(turmaYoga));
+
+        mockMvc.perform(get("/api/turmas?oficinaId={oficinaId}&status=false", artesanato)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(turmaInativa));
+
+        mockMvc.perform(get("/api/turmas/{id}", turmaYoga)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.oficinaId").value(yoga));
+        mockMvc.perform(get("/api/turmas/{id}", Long.MAX_VALUE)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/turmas")).andExpect(status().isUnauthorized());
+
+        String professorToken = autenticar("prof-ana", "senhaProf123");
+        mockMvc.perform(get("/api/turmas").header("Authorization", bearer(professorToken)))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/turmas").header("Authorization", bearer(professorToken))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/turmas").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
     private long cadastrarOficina(String nome) throws Exception {
         Map<String, Object> dados = new LinkedHashMap<>();
         dados.put("nome", nome); dados.put("descricao", null); dados.put("participacaoObrigatoria", false);
