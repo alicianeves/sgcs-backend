@@ -159,6 +159,8 @@ POST  /api/oficinas
 PUT   /api/oficinas/{id}
 PATCH /api/oficinas/{id}/inativar
 PATCH /api/oficinas/{id}/reativar
+GET   /api/turmas?busca=&oficinaId=&status=
+GET   /api/turmas/{id}
 GET   /api/oficinas/{oficinaId}/turmas?busca=&status=
 GET   /api/oficinas/{oficinaId}/turmas/{turmaId}
 POST  /api/oficinas/{oficinaId}/turmas
@@ -200,6 +202,8 @@ A identificação é única por oficina. O instrutor deve ser um usuário ativo 
 oficina com turma ativa não pode ser inativada. `quantidadeParticipantes` é retornada como
 `null` enquanto o módulo de Inscrições não existir; depois, será uma contagem derivada das
 inscrições válidas, sem criar uma coluna no cadastro de Turma. Não existe exclusão física.
+As rotas `/api/turmas` oferecem a consulta geral e o filtro por oficina; cadastro, edição e
+alteração de situação continuam usando as rotas aninhadas para preservar o vínculo.
 
 ## Agenda
 

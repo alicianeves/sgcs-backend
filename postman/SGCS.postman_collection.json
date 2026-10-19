@@ -582,6 +582,16 @@
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Turma criada', () => pm.response.to.have.status(201));", "const turma = pm.response.json();", "pm.expect(turma.quantidadeParticipantes).to.eql(null);", "pm.collectionVariables.set('turmaId', turma.id);"] } }]
         },
         {
+          "name": "Listar todas as turmas",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/turmas?busca=turma&oficinaId={{oficinaId}}&status=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Consulta geral de turmas retorna 200', () => pm.response.to.have.status(200));", "const turmas = pm.response.json();", "turmas.forEach(turma => pm.expect(String(turma.oficinaId)).to.eql(String(pm.collectionVariables.get('oficinaId'))));"] } }]
+        },
+        {
+          "name": "Consultar turma pela rota geral",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/turmas/{{turmaId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Consulta geral da turma retorna 200', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('turmaId')));"] } }]
+        },
+        {
           "name": "Listar e filtrar turmas",
           "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/turmas?busca=turma&status=true" },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca de turmas retorna 200', () => pm.response.to.have.status(200));", "const turmas = pm.response.json();", "turmas.forEach(turma => pm.expect(turma.quantidadeParticipantes).to.eql(null));"] } }]
