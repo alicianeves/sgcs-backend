@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -63,7 +64,7 @@ class TurmaHttpIntegrationTests {
                 .andExpect(jsonPath("$[0].id").value(segunda))
                 .andExpect(jsonPath("$[0].identificacao").value("Turma A"))
                 .andExpect(jsonPath("$[0].instrutorNome").value("Professora Ana"))
-                .andExpect(jsonPath("$[0].quantidadeParticipantes").value(0))
+                .andExpect(jsonPath("$[0].quantidadeParticipantes").value(nullValue()))
                 .andExpect(jsonPath("$[1].id").value(quarta));
 
         mockMvc.perform(get("/api/oficinas/{id}", oficinaId).header("Authorization", bearer(adminToken)))

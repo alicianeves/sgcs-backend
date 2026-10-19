@@ -155,7 +155,7 @@ public class TurmaService {
     public TurmaResponse toResponse(Turma turma) {
         return new TurmaResponse(turma.getId(), turma.getOficina().getId(), turma.getOficina().getNome(),
                 turma.getIdentificacao(), turma.getDiaSemana(), turma.getHorarioInicio(), turma.getHorarioFim(),
-                turma.getInstrutor().getId(), turma.getInstrutor().getNome(), 0, turma.isStatus(),
+                turma.getInstrutor().getId(), turma.getInstrutor().getNome(), null, turma.isStatus(),
                 turma.getDataCriacao(), turma.getDataInativacao());
     }
 }

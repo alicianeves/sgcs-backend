@@ -15,7 +15,7 @@ public record TurmaResponse(
         LocalTime horarioFim,
         Long instrutorId,
         String instrutorNome,
-        long quantidadeParticipantes,
+        Long quantidadeParticipantes,
         boolean status,
         LocalDateTime dataCriacao,
         LocalDateTime dataInativacao
