@@ -23,15 +23,17 @@ public class PessoaService {
     private final FisicaRepository fisicaRepository;
     private final JuridicaRepository juridicaRepository;
     private final FamiliaRepository familiaRepository;
+    private final TurmaRepository turmaRepository;
     private final PasswordEncoder passwordEncoder;
 
     public PessoaService(PessoaRepository pessoaRepository, FisicaRepository fisicaRepository,
                          JuridicaRepository juridicaRepository, FamiliaRepository familiaRepository,
-                         PasswordEncoder passwordEncoder) {
+                         TurmaRepository turmaRepository, PasswordEncoder passwordEncoder) {
         this.pessoaRepository = pessoaRepository;
         this.fisicaRepository = fisicaRepository;
         this.juridicaRepository = juridicaRepository;
         this.familiaRepository = familiaRepository;
+        this.turmaRepository = turmaRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -103,6 +105,14 @@ public class PessoaService {
                 throw new BusinessException("O usuário autenticado não pode alterar o próprio perfil de acesso.");
         }
 
+        boolean instrutorElegivel = fisica.getUsuario() != null
+                && fisica.getPerfil() == Perfil.PROFESSOR_INSTRUTOR;
+        boolean continuaraElegivel = acessoOmitido
+                ? instrutorElegivel
+                : request.tipoCadastro() == TipoCadastro.PESSOA
+                    && novoUsuario != null && request.perfil() == Perfil.PROFESSOR_INSTRUTOR;
+        if (instrutorElegivel && !continuaraElegivel) validarSemTurmasAtivas(fisica.getId());
+
         validarConflitosFisica(cpf, novoUsuario, id);
         preencherDadosComuns(fisica, request.telefone(), request.cep(), request.logradouro(), request.numero(),
                 request.bairro(), request.cidade(), request.estado());
@@ -118,6 +128,7 @@ public class PessoaService {
                 .orElseThrow(() -> new ResourceNotFoundException("Pessoa física não encontrada."));
         if (Objects.equals(id, idPessoaAutenticada()))
             throw new BusinessException("O usuário autenticado não pode remover o próprio acesso.");
+        validarSemTurmasAtivas(id);
         fisica.setUsuario(null);
         fisica.setSenha(null);
         fisica.setPerfil(null);
@@ -160,6 +171,7 @@ public class PessoaService {
             if (Objects.equals(id, idPessoaAutenticada()))
                 throw new BusinessException("O usuário autenticado não pode inativar a si mesmo.");
             if (fisica.getUsuario() != null) exigirAdministrador();
+            validarSemTurmasAtivas(id);
         }
         pessoa.setStatus(false);
         pessoa.setDataInativacao(LocalDateTime.now());
@@ -180,6 +192,11 @@ public class PessoaService {
     private Pessoa buscarPessoaAtiva(Long id) {
         return pessoaRepository.findById(id).filter(Pessoa::isStatus)
                 .orElseThrow(() -> new ResourceNotFoundException("Pessoa não encontrada."));
+    }
+
+    private void validarSemTurmasAtivas(Long pessoaId) {
+        if (turmaRepository.existsByInstrutorIdAndStatusTrue(pessoaId))
+            throw new BusinessException("Inative ou atribua a outro professor as turmas ativas antes de alterar este instrutor.");
     }
 
     private void configurarAcesso(Fisica fisica, FisicaRequest request, boolean cadastro) {

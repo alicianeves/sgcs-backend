@@ -12,6 +12,6 @@ public record OficinaResponse(
         long quantidadeTurmas,
         LocalDateTime dataCriacao,
         LocalDateTime dataInativacao,
-        List<?> turmas
+        List<TurmaResponse> turmas
 ) {
 }

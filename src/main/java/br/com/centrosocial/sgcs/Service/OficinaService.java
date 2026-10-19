@@ -3,10 +3,12 @@ package br.com.centrosocial.sgcs.Service;
 import br.com.centrosocial.sgcs.DTO.ProjetoReviver.OficinaRequest;
 import br.com.centrosocial.sgcs.DTO.ProjetoReviver.OficinaResponse;
 import br.com.centrosocial.sgcs.DTO.ProjetoReviver.OficinaResumoResponse;
+import br.com.centrosocial.sgcs.Exception.BusinessException;
 import br.com.centrosocial.sgcs.Exception.ConflictException;
 import br.com.centrosocial.sgcs.Exception.ResourceNotFoundException;
 import br.com.centrosocial.sgcs.Models.ProjetoReviver.Oficina;
 import br.com.centrosocial.sgcs.Repository.OficinaRepository;
+import br.com.centrosocial.sgcs.Repository.TurmaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +18,14 @@ import java.util.List;
 @Service
 public class OficinaService {
     private final OficinaRepository oficinaRepository;
+    private final TurmaRepository turmaRepository;
+    private final TurmaService turmaService;
 
-    public OficinaService(OficinaRepository oficinaRepository) {
+    public OficinaService(OficinaRepository oficinaRepository, TurmaRepository turmaRepository,
+                          TurmaService turmaService) {
         this.oficinaRepository = oficinaRepository;
+        this.turmaRepository = turmaRepository;
+        this.turmaService = turmaService;
     }
 
     @Transactional(readOnly = true)
@@ -65,6 +72,8 @@ public class OficinaService {
         if (!oficina.isStatus()) return;
 
         // A validação de turmas ativas será conectada quando o domínio Turma existir.
+        if (turmaRepository.existsByOficinaIdAndStatusTrue(id))
+            throw new BusinessException("Inative as turmas ativas antes de inativar a oficina.");
         oficina.setStatus(false);
         oficina.setDataInativacao(LocalDateTime.now());
         oficinaRepository.save(oficina);
@@ -98,13 +107,14 @@ public class OficinaService {
 
     private OficinaResumoResponse toResumo(Oficina oficina) {
         return new OficinaResumoResponse(oficina.getId(), oficina.getNome(), oficina.getDescricao(),
-                oficina.isParticipacaoObrigatoria(), oficina.isStatus(), 0,
+                oficina.isParticipacaoObrigatoria(), oficina.isStatus(), turmaRepository.countByOficinaId(oficina.getId()),
                 oficina.getDataCriacao(), oficina.getDataInativacao());
     }
 
     private OficinaResponse toResponse(Oficina oficina) {
         return new OficinaResponse(oficina.getId(), oficina.getNome(), oficina.getDescricao(),
-                oficina.isParticipacaoObrigatoria(), oficina.isStatus(), 0,
-                oficina.getDataCriacao(), oficina.getDataInativacao(), List.of());
+                oficina.isParticipacaoObrigatoria(), oficina.isStatus(), turmaRepository.countByOficinaId(oficina.getId()),
+                oficina.getDataCriacao(), oficina.getDataInativacao(),
+                turmaRepository.buscar(oficina.getId(), null, null).stream().map(turmaService::toResponse).toList());
     }
 }
