@@ -71,7 +71,6 @@ public class OficinaService {
         Oficina oficina = buscar(id);
         if (!oficina.isStatus()) return;
 
-        // A validação de turmas ativas será conectada quando o domínio Turma existir.
         if (turmaRepository.existsByOficinaIdAndStatusTrue(id))
             throw new BusinessException("Inative as turmas ativas antes de inativar a oficina.");
         oficina.setStatus(false);
