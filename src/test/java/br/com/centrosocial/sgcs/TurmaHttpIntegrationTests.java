@@ -84,8 +84,18 @@ class TurmaHttpIntegrationTests {
         mockMvc.perform(get("/api/oficinas/{id}/turmas?status=false", oficinaId)
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].dataInativacao").isNotEmpty());
+        mockMvc.perform(get("/api/oficinas/{id}", oficinaId).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantidadeTurmas").value(2));
         mockMvc.perform(patch("/api/oficinas/{oficinaId}/turmas/{turmaId}/reativar", oficinaId, segunda)
                         .header("Authorization", bearer(adminToken))).andExpect(status().isNoContent());
+        mockMvc.perform(patch("/api/oficinas/{oficinaId}/turmas/{turmaId}/reativar", oficinaId, segunda)
+                        .header("Authorization", bearer(adminToken))).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/oficinas/{oficinaId}/turmas/{turmaId}", oficinaId, segunda)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(true))
+                .andExpect(jsonPath("$.dataInativacao").doesNotExist());
         mockMvc.perform(delete("/api/oficinas/{oficinaId}/turmas/{turmaId}", oficinaId, segunda)
                         .header("Authorization", bearer(adminToken))).andExpect(status().isMethodNotAllowed());
         assertTrue(turmaRepository.existsById(segunda));
@@ -105,6 +115,8 @@ class TurmaHttpIntegrationTests {
         cadastrarTurma(oficina, "Adjacente", "SEGUNDA_FEIRA", "10:00", "11:00", instrutorId);
         postTurma(oficina, turma("Intervalo inválido", "SEXTA_FEIRA", "12:00", "12:00", instrutorId))
                 .andExpect(status().isUnprocessableEntity());
+        postTurma(oficina, turma(" ", "SEXTA_FEIRA", "12:00", "13:00", instrutorId))
+                .andExpect(status().isBadRequest());
 
         long colaborador = cadastrarPessoa("Colaborador", "39053344705", "colab-turma",
                 "senhaColab123", Perfil.COLABORADOR);
@@ -145,6 +157,17 @@ class TurmaHttpIntegrationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(instrutorId));
         postTurma(outra, turma("Professor não cadastra", "SEGUNDA_FEIRA", "08:00", "09:00", instrutorId), professorToken)
                 .andExpect(status().isForbidden());
+
+        cadastrarPessoa("Gestora", "39053344705", "gestora-turma",
+                "senhaGestora123", Perfil.ATENDIMENTO_GESTAO);
+        cadastrarPessoa("Colaborador", "93541134780", "colaborador-turma",
+                "senhaColab123", Perfil.COLABORADOR);
+        String gestoraToken = autenticar("gestora-turma", "senhaGestora123");
+        String colaboradorToken = autenticar("colaborador-turma", "senhaColab123");
+        postTurma(outra, turma("Turma da gestão", "TERCA_FEIRA", "08:00", "09:00", instrutorId), gestoraToken)
+                .andExpect(status().isCreated());
+        postTurma(outra, turma("Turma do colaborador", "QUARTA_FEIRA", "08:00", "09:00", instrutorId), colaboradorToken)
+                .andExpect(status().isCreated());
         mockMvc.perform(get("/api/oficinas")).andExpect(status().isUnauthorized());
     }
 
