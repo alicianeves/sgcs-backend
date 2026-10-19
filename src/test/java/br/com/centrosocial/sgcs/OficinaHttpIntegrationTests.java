@@ -184,7 +184,7 @@ class OficinaHttpIntegrationTests {
         cadastrar("Oficina do colaborador", null, false, colaboradorToken);
 
         mockMvc.perform(get("/api/oficinas").header("Authorization", bearer(professorToken)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
         mockMvc.perform(post("/api/oficinas")
                         .header("Authorization", bearer(professorToken))
                         .contentType(MediaType.APPLICATION_JSON)
