@@ -21,6 +21,7 @@
     { "key": "familiaId", "value": "" },
     { "key": "atendimentoId", "value": "" },
     { "key": "tipoDespesaId", "value": "" },
+    { "key": "produtoId", "value": "" },
     { "key": "oficinaId", "value": "" },
     { "key": "turmaId", "value": "" },
     { "key": "instrutorId", "value": "" },
@@ -630,6 +631,56 @@
           "name": "Reativar oficina",
           "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/oficinas/{{oficinaId}}/reativar" },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação da oficina retorna 204', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "11 - Produtos de cestas básicas",
+      "item": [
+        {
+          "name": "Cadastrar produto",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Arroz\",\"descricao\":\"Pacote de 5 kg\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/produtos"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto criado', () => pm.response.to.have.status(201));", "const body = pm.response.json(); pm.collectionVariables.set('produtoId', body.id); pm.expect(body.status).to.eql(true);"] } }]
+        },
+        {
+          "name": "Listar e buscar produtos ativos",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/produtos?busca=arroz&status=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca retorna produto ativo', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;"] } }]
+        },
+        {
+          "name": "Consultar produto",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/produtos/{{produtoId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto consultado', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Editar produto",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Arroz integral\",\"descricao\":null}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/produtos/{{produtoId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto atualizado', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().nome).to.eql('Arroz integral');"] } }]
+        },
+        {
+          "name": "Inativar produto",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/produtos/{{produtoId}}/inativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Inativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Consultar produto inativo",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/produtos/{{produtoId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto inativo permanece consultável', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().status).to.eql(false);"] } }]
+        },
+        {
+          "name": "Reativar produto",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/produtos/{{produtoId}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
         }
       ]
     }

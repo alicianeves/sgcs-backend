@@ -147,6 +147,36 @@ O corpo de cadastro e alteração possui o formato:
 O nome é obrigatório e único em todo o cadastro. Não existe exclusão física: a
 inativação registra `dataInativacao`, e a reativação limpa essa data.
 
+## Produtos de cestas básicas
+
+Os endpoints de produtos exigem JWT e aceitam os perfis `ADMINISTRADOR`,
+`ATENDIMENTO_GESTAO` e `COLABORADOR`. O perfil `PROFESSOR_INSTRUTOR` não possui acesso.
+
+```text
+GET   /api/produtos?busca=&status=
+GET   /api/produtos/{id}
+POST  /api/produtos
+PUT   /api/produtos/{id}
+PATCH /api/produtos/{id}/inativar
+PATCH /api/produtos/{id}/reativar
+```
+
+`busca` pesquisa parcialmente pelo nome sem diferenciar letras maiúsculas e minúsculas.
+`status` aceita `true` ou `false`; quando omitido, a listagem inclui ativos e inativos.
+O corpo de cadastro e alteração possui o formato:
+
+```json
+{
+  "nome": "Arroz",
+  "descricao": "Pacote de 5 kg"
+}
+```
+
+O nome é obrigatório e único, inclusive em relação a produtos inativos. A descrição é
+opcional. Não existe exclusão física: a inativação preserva o produto e registra
+`dataInativacao`. Quantidade, validade e movimentações de estoque não fazem parte deste
+cadastro e somente serão expostas quando houver uma fonte de dados operacional.
+
 ## Oficinas do Projeto Reviver
 
 As consultas de oficinas e turmas aceitam todos os perfis autenticados. Cadastro e
