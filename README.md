@@ -190,6 +190,44 @@ continuam consultáveis com categoria e apresentação nulas, mas esses dados de
 completados ao editar. Não existe exclusão física. Estoque, validade e movimentações não
 fazem parte deste cadastro.
 
+## Produtos do Brechó
+
+O catálogo do Brechó é independente dos produtos de cestas básicas. Os endpoints
+exigem JWT e aceitam os perfis `ADMINISTRADOR`, `ATENDIMENTO_GESTAO` e `COLABORADOR`.
+
+```text
+GET   /api/brecho/produtos?busca=&categoria=&status=&disponivel=
+GET   /api/brecho/produtos/{id}
+POST  /api/brecho/produtos
+PUT   /api/brecho/produtos/{id}
+PATCH /api/brecho/produtos/{id}/inativar
+PATCH /api/brecho/produtos/{id}/reativar
+```
+
+Exemplo de cadastro:
+
+```json
+{
+  "nome": "Camiseta infantil",
+  "categoria": "ROUPAS",
+  "quantidadeRecebida": 10,
+  "tamanho": "8 anos",
+  "estadoConservacao": "BOM",
+  "descricao": "Cor azul",
+  "valorSugerido": 15.00
+}
+```
+
+As categorias aceitas são `ROUPAS`, `CALCADOS`, `ACESSORIOS`,
+`UTILIDADES_DOMESTICAS` e `OUTROS`. O estado de conservação opcional aceita `NOVO`,
+`BOM` ou `REGULAR`. A quantidade recebida deve ser inteira e positiva; o valor sugerido
+é opcional, mas deve ser positivo quando informado. Produtos com nomes e características
+iguais são permitidos.
+
+Enquanto as operações da Estória 18 não existirem, `quantidadeDisponivel` é calculada
+com o mesmo valor de `quantidadeRecebida`. O saldo não é armazenado nem editado
+separadamente. A inativação é lógica e não existe endpoint de exclusão.
+
 ## Oficinas do Projeto Reviver
 
 As consultas de oficinas e turmas aceitam todos os perfis autenticados. Cadastro e
@@ -387,6 +425,8 @@ Para executar o fluxo completo, abra o **Collection Runner** e mantenha a ordem 
 8. Tipos de despesa
 9. Agenda
 10. Oficinas
+11. Produtos de cestas básicas
+12. Produtos do Brechó
 
 O primeiro setup aceita `201 Created` em banco vazio ou `409 Conflict` quando o administrador
 `admin` já existe. Para repetir todos os casos positivos, o banco deve possuir esse administrador

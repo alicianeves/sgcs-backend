@@ -22,6 +22,7 @@
     { "key": "atendimentoId", "value": "" },
     { "key": "tipoDespesaId", "value": "" },
     { "key": "produtoId", "value": "" },
+    { "key": "produtoBrechoId", "value": "" },
     { "key": "oficinaId", "value": "" },
     { "key": "turmaId", "value": "" },
     { "key": "instrutorId", "value": "" },
@@ -690,6 +691,51 @@
         {
           "name": "Reativar produto",
           "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/produtos/{{produtoId}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "12 - Produtos do Brechó",
+      "item": [
+        {
+          "name": "Cadastrar produto do Brechó",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Camiseta infantil\",\"categoria\":\"ROUPAS\",\"quantidadeRecebida\":10,\"tamanho\":\"8 anos\",\"estadoConservacao\":\"BOM\",\"descricao\":\"Cor azul\",\"valorSugerido\":15.00}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/brecho/produtos"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto do Brechó criado', () => pm.response.to.have.status(201));", "const body = pm.response.json(); pm.collectionVariables.set('produtoBrechoId', body.id); pm.expect(body.quantidadeDisponivel).to.eql(10);"] } }]
+        },
+        {
+          "name": "Listar produtos do Brechó",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/brecho/produtos?busca=camiseta&categoria=ROUPAS&status=true&disponivel=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca retorna produto disponível', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;"] } }]
+        },
+        {
+          "name": "Consultar produto do Brechó",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/brecho/produtos/{{produtoBrechoId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto do Brechó consultado', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Editar produto do Brechó",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Camiseta infantil\",\"categoria\":\"ROUPAS\",\"quantidadeRecebida\":12,\"tamanho\":\"10 anos\",\"estadoConservacao\":\"BOM\",\"descricao\":null,\"valorSugerido\":18.00}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/brecho/produtos/{{produtoBrechoId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto do Brechó atualizado', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().quantidadeRecebida).to.eql(12);"] } }]
+        },
+        {
+          "name": "Inativar produto do Brechó",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/brecho/produtos/{{produtoBrechoId}}/inativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Inativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar produto do Brechó",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/brecho/produtos/{{produtoBrechoId}}/reativar" },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
         }
       ]
