@@ -21,9 +21,12 @@ import java.util.Locale;
 @Service
 public class ProdutoService {
     private final ProdutoRepository produtoRepository;
+    private final ProdutoDuplicidadeResolver produtoDuplicidadeResolver;
 
-    public ProdutoService(ProdutoRepository produtoRepository) {
+    public ProdutoService(ProdutoRepository produtoRepository,
+                          ProdutoDuplicidadeResolver produtoDuplicidadeResolver) {
         this.produtoRepository = produtoRepository;
+        this.produtoDuplicidadeResolver = produtoDuplicidadeResolver;
     }
 
     @Transactional(readOnly = true)
@@ -138,7 +141,11 @@ public class ProdutoService {
         try {
             return toResponse(produtoRepository.saveAndFlush(produto));
         } catch (DataIntegrityViolationException exception) {
-            produtoRepository.findByChaveIdentificacao(chave).ifPresent(this::lancarDuplicidade);
+            Long existenteId = produtoDuplicidadeResolver.buscarId(chave);
+            if (existenteId != null) {
+                throw new ProdutoDuplicadoException(
+                        "Este produto já está cadastrado com a mesma apresentação.", existenteId);
+            }
             throw exception;
         }
     }
