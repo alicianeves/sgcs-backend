@@ -2,6 +2,7 @@ package br.com.centrosocial.sgcs.Handler;
 
 import br.com.centrosocial.sgcs.Exception.BusinessException;
 import br.com.centrosocial.sgcs.Exception.ConflictException;
+import br.com.centrosocial.sgcs.Exception.ProdutoDuplicadoException;
 import br.com.centrosocial.sgcs.Exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +64,18 @@ public class GlobalExceptionHandler {
         return createResponse(HttpStatus.CONFLICT, exception.getMessage());
     }
 
+    @ExceptionHandler(ProdutoDuplicadoException.class)
+    public ResponseEntity<ProdutoDuplicadoErrorResponse> handleProdutoDuplicado(ProdutoDuplicadoException exception) {
+        ProdutoDuplicadoErrorResponse error = new ProdutoDuplicadoErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                exception.getMessage(),
+                exception.getProdutoExistenteId()
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusinessRule(BusinessException exception) {
         return createResponse(HttpStatus.UNPROCESSABLE_CONTENT, exception.getMessage());
@@ -105,6 +118,15 @@ public class GlobalExceptionHandler {
             int status,
             String error,
             String message
+    ) {
+    }
+
+    private record ProdutoDuplicadoErrorResponse(
+            LocalDateTime timestamp,
+            int status,
+            String error,
+            String message,
+            Long produtoExistenteId
     ) {
     }
 }

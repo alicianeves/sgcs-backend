@@ -2,6 +2,7 @@ package br.com.centrosocial.sgcs.Controller;
 
 import br.com.centrosocial.sgcs.DTO.CestaBasica.ProdutoRequest;
 import br.com.centrosocial.sgcs.DTO.CestaBasica.ProdutoResponse;
+import br.com.centrosocial.sgcs.Models.CestaBasica.CategoriaProduto;
 import br.com.centrosocial.sgcs.Service.ProdutoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -29,8 +30,9 @@ public class ProdutoController {
 
     @GetMapping
     public List<ProdutoResponse> listar(@RequestParam(required = false) String busca,
+                                        @RequestParam(required = false) CategoriaProduto categoria,
                                         @RequestParam(required = false) Boolean status) {
-        return produtoService.listar(busca, status);
+        return produtoService.listar(busca, categoria, status);
     }
 
     @GetMapping("/{id}")
