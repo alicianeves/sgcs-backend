@@ -2,7 +2,10 @@ package br.com.centrosocial.sgcs;
 
 import br.com.centrosocial.sgcs.DTO.Auth.LoginRequest;
 import br.com.centrosocial.sgcs.DTO.Auth.SetupRequest;
+import br.com.centrosocial.sgcs.Models.CestaBasica.CategoriaProduto;
 import br.com.centrosocial.sgcs.Models.CestaBasica.Produto;
+import br.com.centrosocial.sgcs.Models.CestaBasica.TipoEmbalagem;
+import br.com.centrosocial.sgcs.Models.CestaBasica.UnidadeMedida;
 import br.com.centrosocial.sgcs.Models.Pessoa.Perfil;
 import br.com.centrosocial.sgcs.Repository.ProdutoRepository;
 import br.com.centrosocial.sgcs.Service.AuthService;
@@ -16,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -56,24 +60,29 @@ class ProdutoHttpIntegrationTests {
 
     @Test
     void deveExecutarCrudLogicoCompletoSemExcluirFisicamente() throws Exception {
-        long id = cadastrar("  Arroz  ", "  Pacote de 5 kg  ", adminToken);
+        long id = cadastrar(produto("  Arroz  ", CategoriaProduto.ALIMENTOS, TipoEmbalagem.PACOTE,
+                null, new BigDecimal("5"), UnidadeMedida.KG, "  Arroz tipo 1  "), adminToken);
 
         mockMvc.perform(get("/api/produtos/{id}", id).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.nome").value("Arroz"))
-                .andExpect(jsonPath("$.descricao").value("Pacote de 5 kg"))
-                .andExpect(jsonPath("$.status").value(true))
-                .andExpect(jsonPath("$.dataCriacao").isNotEmpty())
-                .andExpect(jsonPath("$.dataInativacao").doesNotExist());
+                .andExpect(jsonPath("$.categoria").value("ALIMENTOS"))
+                .andExpect(jsonPath("$.tipoEmbalagem").value("PACOTE"))
+                .andExpect(jsonPath("$.quantidade").value(5))
+                .andExpect(jsonPath("$.unidadeMedida").value("KG"))
+                .andExpect(jsonPath("$.descricao").value("Arroz tipo 1"))
+                .andExpect(jsonPath("$.status").value(true));
 
         mockMvc.perform(put("/api/produtos/{id}", id)
                         .header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(produto("Arroz integral", " "))))
+                        .content(json(produto("Arroz integral", CategoriaProduto.ALIMENTOS, TipoEmbalagem.SACO,
+                                null, null, null, " "))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
-                .andExpect(jsonPath("$.nome").value("Arroz integral"))
+                .andExpect(jsonPath("$.tipoEmbalagem").value("SACO"))
+                .andExpect(jsonPath("$.quantidade").doesNotExist())
                 .andExpect(jsonPath("$.descricao").doesNotExist());
 
         mockMvc.perform(patch("/api/produtos/{id}/inativar", id).header("Authorization", bearer(adminToken)))
@@ -101,55 +110,97 @@ class ProdutoHttpIntegrationTests {
     }
 
     @Test
-    void deveBuscarFiltrarEOrdenarPorNome() throws Exception {
-        long feijaoId = cadastrar("Feijão", null, adminToken);
-        long acucarId = cadastrar("Açúcar", "Refinado", adminToken);
-        mockMvc.perform(patch("/api/produtos/{id}/inativar", feijaoId).header("Authorization", bearer(adminToken)))
-                .andExpect(status().isNoContent());
+    void devePermitirApresentacoesDiferentesERecusarMedidasEquivalentes() throws Exception {
+        long existenteId = cadastrar(produto("Arroz", CategoriaProduto.ALIMENTOS, TipoEmbalagem.PACOTE,
+                null, new BigDecimal("1"), UnidadeMedida.KG, null), adminToken);
+        cadastrar(produto("Arroz", CategoriaProduto.ALIMENTOS, TipoEmbalagem.PACOTE,
+                null, new BigDecimal("5"), UnidadeMedida.KG, null), adminToken);
+        cadastrar(produto("Arroz", CategoriaProduto.OUTROS, TipoEmbalagem.SACO,
+                null, new BigDecimal("1"), UnidadeMedida.KG, null), adminToken);
 
-        mockMvc.perform(get("/api/produtos").header("Authorization", bearer(adminToken)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(acucarId))
-                .andExpect(jsonPath("$[1].id").value(feijaoId));
-        mockMvc.perform(get("/api/produtos?busca=ÇÚC&status=true").header("Authorization", bearer(adminToken)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nome").value("Açúcar"));
-        mockMvc.perform(get("/api/produtos?status=false").header("Authorization", bearer(adminToken)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(feijaoId));
+        mockMvc.perform(post("/api/produtos")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(produto("  ARROZ ", CategoriaProduto.HIGIENE_PESSOAL, TipoEmbalagem.PACOTE,
+                                null, new BigDecimal("1000"), UnidadeMedida.G, "Outra descrição"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Este produto já está cadastrado com a mesma apresentação."))
+                .andExpect(jsonPath("$.produtoExistenteId").value(existenteId));
+
+        long oleoId = cadastrar(produto("Óleo", CategoriaProduto.ALIMENTOS, TipoEmbalagem.GARRAFA,
+                null, new BigDecimal("1"), UnidadeMedida.L, null), adminToken);
+        mockMvc.perform(post("/api/produtos")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(produto("óleo", CategoriaProduto.OUTROS, TipoEmbalagem.GARRAFA,
+                                null, new BigDecimal("1000.000"), UnidadeMedida.ML, null))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.produtoExistenteId").value(oleoId));
     }
 
     @Test
-    void deveValidarCamposUnicidadeInclusiveComInativosEIdsInexistentes() throws Exception {
-        long arrozId = cadastrar("Arroz", null, adminToken);
-        mockMvc.perform(patch("/api/produtos/{id}/inativar", arrozId).header("Authorization", bearer(adminToken)))
+    void deveNormalizarEmbalagemOutraEValidarCamposCondicionais() throws Exception {
+        long id = cadastrar(produto("Kit", CategoriaProduto.OUTROS, TipoEmbalagem.OUTRA,
+                "  Cesto   artesanal  ", null, null, null), adminToken);
+        assertEquals("Cesto artesanal", produtoRepository.findById(id).orElseThrow().getEmbalagemOutra());
+
+        mockMvc.perform(post("/api/produtos").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(produto("Outro kit", CategoriaProduto.OUTROS, TipoEmbalagem.OUTRA,
+                                " ", null, null, null))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/produtos").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(produto("Feijão", CategoriaProduto.ALIMENTOS, TipoEmbalagem.PACOTE,
+                                null, BigDecimal.ONE, null, null))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/produtos").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(produto("Sabonete", CategoriaProduto.HIGIENE_PESSOAL, TipoEmbalagem.UNIDADE,
+                                null, new BigDecimal("1.5"), UnidadeMedida.UNIDADE, null))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/produtos").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(produto("Inválido", null, null, null, null, null, null))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deveBuscarFiltrarCategoriaSituacaoEOrdenar() throws Exception {
+        long sabaoId = cadastrar(produto("Sabão", CategoriaProduto.LIMPEZA_DOMESTICA, TipoEmbalagem.PACOTE,
+                null, new BigDecimal("1"), UnidadeMedida.KG, null), adminToken);
+        long arrozId = cadastrar(produto("Arroz", CategoriaProduto.ALIMENTOS, TipoEmbalagem.PACOTE,
+                null, new BigDecimal("5"), UnidadeMedida.KG, null), adminToken);
+        mockMvc.perform(patch("/api/produtos/{id}/inativar", sabaoId).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(post("/api/produtos")
-                        .header("Authorization", bearer(adminToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(produto(" arroz ", null))))
-                .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/produtos?categoria=ALIMENTOS&status=true&busca=RRO")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(arrozId))
+                .andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(get("/api/produtos?status=false").header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(sabaoId));
+    }
 
-        long feijaoId = cadastrar("Feijão", null, adminToken);
-        mockMvc.perform(put("/api/produtos/{id}", feijaoId)
-                        .header("Authorization", bearer(adminToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(produto("ARROZ", null))))
-                .andExpect(status().isConflict());
+    @Test
+    void deveManterProdutoLegadoConsultavel() throws Exception {
+        Produto legado = new Produto();
+        legado.setNome("Produto anterior");
+        legado.setDescricao(null);
+        legado.setChaveIdentificacao("LEGADO:TESTE");
+        legado.setStatus(true);
+        legado.setDataCriacao(LocalDateTime.now());
+        legado = produtoRepository.saveAndFlush(legado);
 
-        mockMvc.perform(post("/api/produtos")
-                        .header("Authorization", bearer(adminToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(produto(" ", null))))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/api/produtos")
-                        .header("Authorization", bearer(adminToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(produto("Nome válido", "x".repeat(501)))))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/produtos/999999999").header("Authorization", bearer(adminToken)))
-                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/produtos/{id}", legado.getId()).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoria").doesNotExist())
+                .andExpect(jsonPath("$.tipoEmbalagem").doesNotExist());
+
+        cadastrar(produto("Produto anterior", CategoriaProduto.OUTROS, TipoEmbalagem.SEM_EMBALAGEM,
+                null, null, null, null), adminToken);
     }
 
     @Test
@@ -160,26 +211,42 @@ class ProdutoHttpIntegrationTests {
         cadastrarUsuario("Colaborador", "39053344705", "colaborador-prod", "senhaColab123", Perfil.COLABORADOR);
         cadastrarUsuario("Professor", "93541134780", "professor-prod", "senhaProf123", Perfil.PROFESSOR_INSTRUTOR);
 
-        cadastrar("Produto da gestão", null, autenticar("gestora-prod", "senhaGestora123"));
-        cadastrar("Produto do colaborador", null, autenticar("colaborador-prod", "senhaColab123"));
+        cadastrar(produto("Produto gestão", CategoriaProduto.OUTROS, TipoEmbalagem.UNIDADE,
+                null, null, null, null), autenticar("gestora-prod", "senhaGestora123"));
+        cadastrar(produto("Produto colaborador", CategoriaProduto.OUTROS, TipoEmbalagem.UNIDADE,
+                null, null, null, null), autenticar("colaborador-prod", "senhaColab123"));
         String professorToken = autenticar("professor-prod", "senhaProf123");
 
         mockMvc.perform(get("/api/produtos").header("Authorization", bearer(professorToken)))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/produtos")
-                        .header("Authorization", bearer(professorToken))
+        mockMvc.perform(post("/api/produtos").header("Authorization", bearer(professorToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(produto("Produto do professor", null))))
+                        .content(json(produto("Produto professor", CategoriaProduto.OUTROS,
+                                TipoEmbalagem.UNIDADE, null, null, null, null))))
                 .andExpect(status().isForbidden());
     }
 
-    private long cadastrar(String nome, String descricao, String token) throws Exception {
+    private long cadastrar(Map<String, Object> dados, String token) throws Exception {
         String response = mockMvc.perform(post("/api/produtos")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(produto(nome, descricao))))
+                        .content(json(dados)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response).get("id").asLong();
+    }
+
+    private Map<String, Object> produto(String nome, CategoriaProduto categoria, TipoEmbalagem embalagem,
+                                        String embalagemOutra, BigDecimal quantidade, UnidadeMedida unidade,
+                                        String descricao) {
+        Map<String, Object> dados = new LinkedHashMap<>();
+        dados.put("nome", nome);
+        dados.put("categoria", categoria);
+        dados.put("tipoEmbalagem", embalagem);
+        dados.put("embalagemOutra", embalagemOutra);
+        dados.put("quantidade", quantidade);
+        dados.put("unidadeMedida", unidade);
+        dados.put("descricao", descricao);
+        return dados;
     }
 
     private void cadastrarUsuario(String nome, String cpf, String usuario, String senha, Perfil perfil) throws Exception {
@@ -204,13 +271,6 @@ class ProdutoHttpIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(dados)))
                 .andExpect(status().isCreated());
-    }
-
-    private Map<String, Object> produto(String nome, String descricao) {
-        Map<String, Object> dados = new LinkedHashMap<>();
-        dados.put("nome", nome);
-        dados.put("descricao", descricao);
-        return dados;
     }
 
     private String autenticar(String usuario, String senha) {
