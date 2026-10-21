@@ -153,7 +153,7 @@ Os endpoints de produtos exigem JWT e aceitam os perfis `ADMINISTRADOR`,
 `ATENDIMENTO_GESTAO` e `COLABORADOR`. O perfil `PROFESSOR_INSTRUTOR` não possui acesso.
 
 ```text
-GET   /api/produtos?busca=&status=
+GET   /api/produtos?busca=&categoria=&status=
 GET   /api/produtos/{id}
 POST  /api/produtos
 PUT   /api/produtos/{id}
@@ -168,14 +168,27 @@ O corpo de cadastro e alteração possui o formato:
 ```json
 {
   "nome": "Arroz",
-  "descricao": "Pacote de 5 kg"
+  "categoria": "ALIMENTOS",
+  "tipoEmbalagem": "PACOTE",
+  "embalagemOutra": null,
+  "quantidade": 5,
+  "unidadeMedida": "KG",
+  "descricao": "Arroz tipo 1"
 }
 ```
 
-O nome é obrigatório e único, inclusive em relação a produtos inativos. A descrição é
-opcional. Não existe exclusão física: a inativação preserva o produto e registra
-`dataInativacao`. Quantidade, validade e movimentações de estoque não fazem parte deste
-cadastro e somente serão expostas quando houver uma fonte de dados operacional.
+Categorias aceitas: `ALIMENTOS`, `HIGIENE_PESSOAL`, `LIMPEZA_DOMESTICA` e `OUTROS`.
+Os tipos de embalagem são `PACOTE`, `SACO`, `CAIXA`, `GARRAFA`, `FRASCO`, `LATA`,
+`POTE`, `BANDEJA`, `ROLO`, `UNIDADE`, `SEM_EMBALAGEM` e `OUTRA`. Quando o tipo for
+`OUTRA`, `embalagemOutra` é obrigatório. Quantidade e unidade (`UNIDADE`, `G`, `KG`,
+`ML` ou `L`) são opcionais, mas devem ser informadas em conjunto.
+
+A combinação normalizada entre nome e apresentação é única, inclusive entre registros
+inativos. Medidas equivalentes, como `1 KG` e `1000 G`, representam a mesma apresentação.
+Uma duplicidade retorna `409` e inclui `produtoExistenteId`. Produtos anteriores à V9
+continuam consultáveis com categoria e apresentação nulas, mas esses dados deverão ser
+completados ao editar. Não existe exclusão física. Estoque, validade e movimentações não
+fazem parte deste cadastro.
 
 ## Oficinas do Projeto Reviver
 

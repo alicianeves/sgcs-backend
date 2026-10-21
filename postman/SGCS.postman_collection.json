@@ -642,14 +642,14 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"nome\":\"Arroz\",\"descricao\":\"Pacote de 5 kg\"}", "options": { "raw": { "language": "json" } } },
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Arroz\",\"categoria\":\"ALIMENTOS\",\"tipoEmbalagem\":\"PACOTE\",\"embalagemOutra\":null,\"quantidade\":5,\"unidadeMedida\":\"KG\",\"descricao\":\"Arroz tipo 1\"}", "options": { "raw": { "language": "json" } } },
             "url": "{{baseUrl}}/api/produtos"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto criado', () => pm.response.to.have.status(201));", "const body = pm.response.json(); pm.collectionVariables.set('produtoId', body.id); pm.expect(body.status).to.eql(true);"] } }]
         },
         {
           "name": "Listar e buscar produtos ativos",
-          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/produtos?busca=arroz&status=true" },
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/produtos?busca=arroz&categoria=ALIMENTOS&status=true" },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Busca retorna produto ativo', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;"] } }]
         },
         {
@@ -662,10 +662,20 @@
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"nome\":\"Arroz integral\",\"descricao\":null}", "options": { "raw": { "language": "json" } } },
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Arroz integral\",\"categoria\":\"ALIMENTOS\",\"tipoEmbalagem\":\"PACOTE\",\"embalagemOutra\":null,\"quantidade\":5,\"unidadeMedida\":\"KG\",\"descricao\":null}", "options": { "raw": { "language": "json" } } },
             "url": "{{baseUrl}}/api/produtos/{{produtoId}}"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Produto atualizado', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().nome).to.eql('Arroz integral');"] } }]
+        },
+        {
+          "name": "Validar apresentação duplicada",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Arroz integral\",\"categoria\":\"OUTROS\",\"tipoEmbalagem\":\"PACOTE\",\"embalagemOutra\":null,\"quantidade\":5000,\"unidadeMedida\":\"G\",\"descricao\":\"Deve conflitar com 5 kg\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/produtos"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Apresentação equivalente retorna 409', () => pm.response.to.have.status(409));", "pm.expect(pm.response.json().produtoExistenteId).to.eql(Number(pm.collectionVariables.get('produtoId')));"] } }]
         },
         {
           "name": "Inativar produto",
