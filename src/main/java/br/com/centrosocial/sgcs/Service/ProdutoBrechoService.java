@@ -76,7 +76,7 @@ public class ProdutoBrechoService {
     private void aplicar(ProdutoBrecho produto, ProdutoBrechoRequest request) {
         produto.setNome(normalizarTexto(request.nome()));
         produto.setCategoria(request.categoria());
-        produto.setQuantidadeRecebida(request.quantidadeRecebida());
+        produto.setQuantidadeRecebida(request.quantidadeRecebida().intValueExact());
         produto.setTamanho(normalizarOpcional(request.tamanho()));
         produto.setEstadoConservacao(request.estadoConservacao());
         produto.setDescricao(normalizarOpcional(request.descricao()));

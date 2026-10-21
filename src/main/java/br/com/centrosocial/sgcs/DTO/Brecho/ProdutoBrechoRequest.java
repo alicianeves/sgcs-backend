@@ -3,10 +3,10 @@ package br.com.centrosocial.sgcs.DTO.Brecho;
 import br.com.centrosocial.sgcs.Models.Brecho.CategoriaProdutoBrecho;
 import br.com.centrosocial.sgcs.Models.Brecho.EstadoConservacaoProdutoBrecho;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -18,8 +18,10 @@ public record ProdutoBrechoRequest(
         @NotNull(message = "A categoria é obrigatória.")
         CategoriaProdutoBrecho categoria,
         @NotNull(message = "A quantidade recebida é obrigatória.")
-        @Positive(message = "A quantidade recebida deve ser maior que zero.")
-        Integer quantidadeRecebida,
+        @DecimalMin(value = "0", inclusive = false, message = "A quantidade recebida deve ser maior que zero.")
+        @DecimalMax(value = "2147483647", message = "A quantidade recebida excede o limite permitido.")
+        @Digits(integer = 10, fraction = 0, message = "A quantidade recebida deve ser um número inteiro.")
+        BigDecimal quantidadeRecebida,
         @Size(max = 50, message = "O tamanho deve ter no máximo 50 caracteres.")
         String tamanho,
         EstadoConservacaoProdutoBrecho estadoConservacao,
