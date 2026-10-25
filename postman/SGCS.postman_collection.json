@@ -22,6 +22,7 @@
     { "key": "atendimentoId", "value": "" },
     { "key": "tipoDespesaId", "value": "" },
     { "key": "produtoId", "value": "" },
+    { "key": "cestaId", "value": "" },
     { "key": "produtoBrechoId", "value": "" },
     { "key": "oficinaId", "value": "" },
     { "key": "turmaId", "value": "" },
@@ -736,6 +737,41 @@
         {
           "name": "Reativar produto do Brechó",
           "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/brecho/produtos/{{produtoBrechoId}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "13 - Modelos de cesta básica",
+      "item": [
+        {
+          "name": "Cadastrar modelo de cesta",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"identificacao\":\"Cesta de teste\",\"modalidade\":\"MENSAL\",\"tamanho\":\"P\",\"descricao\":\"Modelo configurável\",\"observacoes\":null,\"itens\":[{\"produtoId\":{{produtoId}},\"quantidadePrevista\":2,\"condicionadoDisponibilidade\":false}]}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/cestas"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cesta criada', () => pm.response.to.have.status(201));", "const body = pm.response.json(); pm.collectionVariables.set('cestaId', body.id); pm.expect(body.totalUnidadesPrevistas).to.eql(2);"] } }]
+        },
+        {
+          "name": "Listar modelos de cesta",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/cestas?modalidade=MENSAL&tamanho=P&status=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista modelos ativos', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Consultar composição",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/cestas/{{cestaId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Composição consultada', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().itens).to.be.an('array').that.is.not.empty;"] } }]
+        },
+        {
+          "name": "Inativar modelo",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/cestas/{{cestaId}}/inativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Inativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar modelo",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/cestas/{{cestaId}}/reativar" },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
         }
       ]

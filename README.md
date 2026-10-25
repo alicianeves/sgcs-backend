@@ -361,6 +361,25 @@ Nesse caso, execute uma única vez:
 ALTER TABLE fisica MODIFY COLUMN usuario VARCHAR(255) NULL;
 ```
 
+## Modelos de cesta básica
+
+O gerenciamento de modelos e composições exige JWT com perfil `ADMINISTRADOR`,
+`ATENDIMENTO_GESTAO` ou `COLABORADOR`.
+
+```text
+GET    /api/cestas?busca=&modalidade=&tamanho=&status=
+GET    /api/cestas/{id}
+POST   /api/cestas
+PUT    /api/cestas/{id}
+PATCH  /api/cestas/{id}/inativar
+PATCH  /api/cestas/{id}/reativar
+```
+
+Modelos mensais exigem tamanho `P`, `M` ou `G`; modelos emergenciais mantêm o
+tamanho nulo. Cada produto pode aparecer uma única vez e a quantidade representa
+unidades completas da apresentação cadastrada. O módulo não movimenta estoque e
+não aceita produtos do Brechó.
+
 ## Conferir o banco diretamente
 
 Abra o cliente do MySQL dentro do contêiner:
@@ -427,6 +446,7 @@ Para executar o fluxo completo, abra o **Collection Runner** e mantenha a ordem 
 10. Oficinas
 11. Produtos de cestas básicas
 12. Produtos do Brechó
+13. Modelos de cesta básica
 
 O primeiro setup aceita `201 Created` em banco vazio ou `409 Conflict` quando o administrador
 `admin` já existe. Para repetir todos os casos positivos, o banco deve possuir esse administrador
