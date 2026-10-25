@@ -21,9 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class CestaService {
@@ -70,9 +73,8 @@ public class CestaService {
         Set<Long> produtosJaVinculados = cesta.getItens().stream()
                 .map(item -> item.getProduto().getId())
                 .collect(java.util.stream.Collectors.toSet());
-        List<ItemCesta> itens = criarItens(request.itens(), produtosJaVinculados);
         aplicar(cesta, dados);
-        cesta.substituirItens(itens);
+        atualizarItens(cesta, request.itens(), produtosJaVinculados);
         return salvar(cesta);
     }
 
@@ -135,6 +137,30 @@ public class CestaService {
             item.setCondicionadoDisponibilidade(request.condicionadoDisponibilidade());
             return item;
         }).toList();
+    }
+
+    private void atualizarItens(Cesta cesta, List<ItemCestaRequest> requests, Set<Long> produtosJaVinculados) {
+        Map<Long, ItemCesta> existentes = cesta.getItens().stream()
+                .collect(Collectors.toMap(item -> item.getProduto().getId(), Function.identity()));
+        Set<Long> solicitados = requests.stream().map(ItemCestaRequest::produtoId).collect(Collectors.toSet());
+        cesta.getItens().removeIf(item -> !solicitados.contains(item.getProduto().getId()));
+
+        for (ItemCestaRequest request : requests) {
+            Produto produto = produtoRepository.findById(request.produtoId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado."));
+            if (!produto.isStatus() && !produtosJaVinculados.contains(produto.getId())) {
+                throw new BusinessException("Um produto inativo não pode ser incluído na composição.");
+            }
+            ItemCesta item = existentes.get(produto.getId());
+            if (item == null) {
+                item = new ItemCesta();
+                item.setCesta(cesta);
+                item.setProduto(produto);
+                cesta.getItens().add(item);
+            }
+            item.setQuantidadePrevista(request.quantidadePrevista());
+            item.setCondicionadoDisponibilidade(request.condicionadoDisponibilidade());
+        }
     }
 
     private void validarIdentificacaoUnica(String chave, Long idAtual) {
