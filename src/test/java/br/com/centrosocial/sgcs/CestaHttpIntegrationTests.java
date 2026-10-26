@@ -65,25 +65,28 @@ class CestaHttpIntegrationTests {
     }
 
     @Test
-    void deveExecutarCrudComComposicaoTotalEStatusLogico() throws Exception {
-        long id = cadastrar(cesta("  Cesta   M  ", "MENSAL", "M", List.of(
+    void deveExecutarCrudSemPermitirAlterarClassificacao() throws Exception {
+        long id = cadastrar(cadastro("MENSAL", "M", null, List.of(
                 item(arroz.getId(), 1, false), item(feijao.getId(), 2, true))), adminToken);
 
         mockMvc.perform(get("/api/cestas/{id}", id).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.identificacao").value("Cesta M"))
-                .andExpect(jsonPath("$.totalUnidadesPrevistas").value(3))
-                .andExpect(jsonPath("$.itens[1].condicionadoDisponibilidade").value(true))
-                .andExpect(jsonPath("$.itens[0].produtoNome").exists());
+                .andExpect(jsonPath("$.identificacaoAnterior").doesNotExist())
+                .andExpect(jsonPath("$.modalidade").value("MENSAL"))
+                .andExpect(jsonPath("$.tamanho").value("M"))
+                .andExpect(jsonPath("$.subtipo").doesNotExist())
+                .andExpect(jsonPath("$.totalUnidadesPrevistas").value(3));
 
+        Map<String, Object> atualizacao = atualizacao(List.of(item(arroz.getId(), 4, false)));
+        atualizacao.put("descricao", "  Nova   descrição  ");
         mockMvc.perform(put("/api/cestas/{id}", id).header("Authorization", bearer(adminToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("Cesta mensal média", "MENSAL", "M",
-                                List.of(item(arroz.getId(), 4, false))))))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(atualizacao)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
-                .andExpect(jsonPath("$.totalUnidadesPrevistas").value(4))
-                .andExpect(jsonPath("$.itens.length()").value(1));
+                .andExpect(jsonPath("$.identificacao").value("Cesta M"))
+                .andExpect(jsonPath("$.descricao").value("Nova descrição"))
+                .andExpect(jsonPath("$.totalUnidadesPrevistas").value(4));
 
         mockMvc.perform(patch("/api/cestas/{id}/inativar", id).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isNoContent());
@@ -94,37 +97,87 @@ class CestaHttpIntegrationTests {
                 .andExpect(status().isNoContent());
         assertEquals(inativacao, cestaRepository.findById(id).orElseThrow().getDataInativacao());
 
+        mockMvc.perform(patch("/api/cestas/{id}/reativar", id).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isNoContent());
         mockMvc.perform(delete("/api/cestas/{id}", id).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isMethodNotAllowed());
         assertTrue(cestaRepository.existsById(id));
-        mockMvc.perform(patch("/api/cestas/{id}/reativar", id).header("Authorization", bearer(adminToken)))
-                .andExpect(status().isNoContent());
     }
 
     @Test
-    void deveValidarIdentificacaoModalidadeComposicaoEProdutos() throws Exception {
-        cadastrar(cesta("Cesta P", "MENSAL", "P", List.of(item(arroz.getId(), 1, false))), adminToken);
+    void deveGerarOsCincoNomesDeClassificacao() throws Exception {
+        long p = cadastrar(cadastro("MENSAL", "P", null, List.of(item(arroz.getId(), 1, false))), adminToken);
+        long m = cadastrar(cadastro("MENSAL", "M", null, List.of(item(arroz.getId(), 1, false))), adminToken);
+        long g = cadastrar(cadastro("MENSAL", "G", null, List.of(item(arroz.getId(), 1, false))), adminToken);
+        long padrao = cadastrar(cadastro("EMERGENCIAL", null, "PADRAO",
+                List.of(item(arroz.getId(), 1, false))), adminToken);
+        long duas = cadastrar(cadastro("EMERGENCIAL", null, "DUAS_PESSOAS",
+                List.of(item(arroz.getId(), 1, false))), adminToken);
+
+        assertNome(p, "Cesta P");
+        assertNome(m, "Cesta M");
+        assertNome(g, "Cesta G");
+        assertNome(padrao, "Cesta Emergencial");
+        assertNome(duas, "Cesta Emergencial 2 Pessoas");
+    }
+
+    @Test
+    void devePermitirHistoricosInativosEBloquearDuplicidadeAtiva() throws Exception {
+        long antiga = cadastrar(cadastro("MENSAL", "P", null,
+                List.of(item(arroz.getId(), 1, false))), adminToken);
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("  CESTA   P ", "MENSAL", "G", List.of(item(feijao.getId(), 1, false))))))
+                        .content(json(cadastro("MENSAL", "P", null, List.of(item(feijao.getId(), 1, false))))))
                 .andExpect(status().isConflict());
 
+        mockMvc.perform(patch("/api/cestas/{id}/inativar", antiga).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isNoContent());
+        long atual = cadastrar(cadastro("MENSAL", "P", null,
+                List.of(item(feijao.getId(), 1, false))), adminToken);
+        mockMvc.perform(patch("/api/cestas/{id}/reativar", antiga).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isConflict());
+        mockMvc.perform(patch("/api/cestas/{id}/inativar", atual).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/cestas?modalidade=MENSAL&tamanho=P&status=false")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void deveValidarClassificacaoComposicaoEProdutos() throws Exception {
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("Sem tamanho", "MENSAL", null, List.of(item(arroz.getId(), 1, false))))))
+                        .content(json(cadastro("MENSAL", null, null, List.of(item(arroz.getId(), 1, false))))))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("Emergencial", "EMERGENCIAL", "P", List.of(item(arroz.getId(), 1, false))))))
+                        .content(json(cadastro("MENSAL", "P", "PADRAO", List.of(item(arroz.getId(), 1, false))))))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("Sem itens", "EMERGENCIAL", null, List.of()))))
+                        .content(json(cadastro("EMERGENCIAL", null, null, List.of(item(arroz.getId(), 1, false))))))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("Duplicada", "EMERGENCIAL", null,
+                        .content(json(cadastro("EMERGENCIAL", "P", "PADRAO", List.of(item(arroz.getId(), 1, false))))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(cadastro("EMERGENCIAL", null, "PADRAO", List.of()))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(cadastro("EMERGENCIAL", null, "PADRAO",
                                 List.of(item(arroz.getId(), 1, false), item(arroz.getId(), 2, false))))))
+                .andExpect(status().isBadRequest());
+
+        Map<String, Object> campoRemovido = cadastro("EMERGENCIAL", null, "PADRAO",
+                List.of(item(arroz.getId(), 1, false)));
+        campoRemovido.put("identificacao", "Nome manual");
+        mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(campoRemovido)))
                 .andExpect(status().isBadRequest());
 
         arroz.setStatus(false);
@@ -132,34 +185,39 @@ class CestaHttpIntegrationTests {
         produtoRepository.saveAndFlush(arroz);
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("Com inativo", "EMERGENCIAL", null, List.of(item(arroz.getId(), 1, false))))))
+                        .content(json(cadastro("EMERGENCIAL", null, "PADRAO",
+                                List.of(item(arroz.getId(), 1, false))))))
                 .andExpect(status().isUnprocessableEntity());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("Inexistente", "EMERGENCIAL", null, List.of(item(999999L, 1, false))))))
+                        .content(json(cadastro("EMERGENCIAL", null, "PADRAO",
+                                List.of(item(999999L, 1, false))))))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void deveBuscarEFiltrarSemImpedirModelosDaMesmaFinalidade() throws Exception {
-        long idB = cadastrar(cesta("Modelo B", "MENSAL", "P", List.of(item(arroz.getId(), 1, false))), adminToken);
-        long idA = cadastrar(cesta("Modelo A", "MENSAL", "P", List.of(item(feijao.getId(), 1, false))), adminToken);
-        mockMvc.perform(patch("/api/cestas/{id}/inativar", idB).header("Authorization", bearer(adminToken)))
-                .andExpect(status().isNoContent());
+    void deveBuscarEFiltrarPorSubtipo() throws Exception {
+        cadastrar(cadastro("EMERGENCIAL", null, "PADRAO",
+                List.of(item(arroz.getId(), 1, false))), adminToken);
+        long duas = cadastrar(cadastro("EMERGENCIAL", null, "DUAS_PESSOAS",
+                List.of(item(feijao.getId(), 1, false))), adminToken);
 
-        mockMvc.perform(get("/api/cestas?busca=modelo&modalidade=MENSAL&tamanho=P&status=true")
+        mockMvc.perform(get("/api/cestas")
+                        .param("busca", "2 pessoas")
+                        .param("modalidade", "EMERGENCIAL")
+                        .param("subtipo", "DUAS_PESSOAS")
+                        .param("status", "true")
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(idA));
-        mockMvc.perform(get("/api/cestas?status=false").header("Authorization", bearer(adminToken)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(idB));
+                .andExpect(jsonPath("$[0].id").value(duas))
+                .andExpect(jsonPath("$[0].subtipo").value("DUAS_PESSOAS"));
     }
 
     @Test
     void deveBloquearReativacaoComProdutoInativoEPreservarItemHistorico() throws Exception {
-        long id = cadastrar(cesta("Histórica", "EMERGENCIAL", null, List.of(item(arroz.getId(), 1, false))), adminToken);
+        long id = cadastrar(cadastro("EMERGENCIAL", null, "PADRAO",
+                List.of(item(arroz.getId(), 1, false))), adminToken);
         mockMvc.perform(patch("/api/cestas/{id}/inativar", id).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isNoContent());
         arroz.setStatus(false);
@@ -182,8 +240,15 @@ class CestaHttpIntegrationTests {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(professor))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cesta("Proibida", "EMERGENCIAL", null, List.of(item(arroz.getId(), 1, false))))))
+                        .content(json(cadastro("EMERGENCIAL", null, "PADRAO",
+                                List.of(item(arroz.getId(), 1, false))))))
                 .andExpect(status().isForbidden());
+    }
+
+    private void assertNome(long id, String nome) throws Exception {
+        mockMvc.perform(get("/api/cestas/{id}", id).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.identificacao").value(nome));
     }
 
     private Produto produto(String nome, BigDecimal quantidade, UnidadeMedida unidade) {
@@ -206,14 +271,22 @@ class CestaHttpIntegrationTests {
         return objectMapper.readTree(response).get("id").asLong();
     }
 
-    private Map<String, Object> cesta(String identificacao, String modalidade, String tamanho,
-                                      List<Map<String, Object>> itens) {
+    private Map<String, Object> cadastro(String modalidade, String tamanho, String subtipo,
+                                         List<Map<String, Object>> itens) {
         Map<String, Object> dados = new LinkedHashMap<>();
-        dados.put("identificacao", identificacao);
         dados.put("modalidade", modalidade);
         dados.put("tamanho", tamanho);
+        dados.put("subtipo", subtipo);
         dados.put("descricao", "Descrição do modelo");
         dados.put("observacoes", "Orientação operacional");
+        dados.put("itens", itens);
+        return dados;
+    }
+
+    private Map<String, Object> atualizacao(List<Map<String, Object>> itens) {
+        Map<String, Object> dados = new LinkedHashMap<>();
+        dados.put("descricao", "Descrição atualizada");
+        dados.put("observacoes", "Orientação atualizada");
         dados.put("itens", itens);
         return dados;
     }
