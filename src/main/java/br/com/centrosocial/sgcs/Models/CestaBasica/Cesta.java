@@ -12,15 +12,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "cesta_basica", uniqueConstraints = @UniqueConstraint(
-        name = "uk_cesta_basica_chave_identificacao", columnNames = "chave_identificacao"))
+@Table(name = "cesta_basica")
 public class Cesta {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -29,8 +27,11 @@ public class Cesta {
     @Column(nullable = false, length = 150)
     private String identificacao;
 
-    @Column(nullable = false, length = 150)
-    private String chaveIdentificacao;
+    @Column(length = 150)
+    private String identificacaoAnterior;
+
+    @Column(nullable = false, length = 40)
+    private String chaveClassificacao;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -39,6 +40,10 @@ public class Cesta {
     @Enumerated(EnumType.STRING)
     @Column(length = 1)
     private TamanhoCesta tamanho;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private SubtipoCesta subtipo;
 
     @Column(length = 500)
     private String descricao;
@@ -70,12 +75,20 @@ public class Cesta {
     public void setId(Long id) { this.id = id; }
     public String getIdentificacao() { return identificacao; }
     public void setIdentificacao(String identificacao) { this.identificacao = identificacao; }
-    public String getChaveIdentificacao() { return chaveIdentificacao; }
-    public void setChaveIdentificacao(String chaveIdentificacao) { this.chaveIdentificacao = chaveIdentificacao; }
+    public String getIdentificacaoAnterior() { return identificacaoAnterior; }
+    public void setIdentificacaoAnterior(String identificacaoAnterior) { this.identificacaoAnterior = identificacaoAnterior; }
+    public String getChaveClassificacao() { return chaveClassificacao; }
+    public void setChaveClassificacao(String chaveClassificacao) { this.chaveClassificacao = chaveClassificacao; }
+    @Deprecated(forRemoval = true)
+    public String getChaveIdentificacao() { return chaveClassificacao; }
+    @Deprecated(forRemoval = true)
+    public void setChaveIdentificacao(String chaveIdentificacao) { this.chaveClassificacao = chaveIdentificacao; }
     public ModalidadeCesta getModalidade() { return modalidade; }
     public void setModalidade(ModalidadeCesta modalidade) { this.modalidade = modalidade; }
     public TamanhoCesta getTamanho() { return tamanho; }
     public void setTamanho(TamanhoCesta tamanho) { this.tamanho = tamanho; }
+    public SubtipoCesta getSubtipo() { return subtipo; }
+    public void setSubtipo(SubtipoCesta subtipo) { this.subtipo = subtipo; }
     public String getDescricao() { return descricao; }
     public void setDescricao(String descricao) { this.descricao = descricao; }
     public String getObservacoes() { return observacoes; }
