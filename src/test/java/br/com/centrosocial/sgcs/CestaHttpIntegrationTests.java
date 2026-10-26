@@ -10,12 +10,15 @@ import br.com.centrosocial.sgcs.Models.Pessoa.Perfil;
 import br.com.centrosocial.sgcs.Repository.CestaRepository;
 import br.com.centrosocial.sgcs.Repository.ProdutoRepository;
 import br.com.centrosocial.sgcs.Service.AuthService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -48,6 +51,8 @@ class CestaHttpIntegrationTests {
     @Autowired AuthService authService;
     @Autowired ProdutoRepository produtoRepository;
     @Autowired CestaRepository cestaRepository;
+    @Autowired JdbcTemplate jdbcTemplate;
+    @PersistenceContext EntityManager entityManager;
 
     private String adminToken;
     private Produto arroz;
@@ -67,7 +72,7 @@ class CestaHttpIntegrationTests {
     @Test
     void deveExecutarCrudSemPermitirAlterarClassificacao() throws Exception {
         long id = cadastrar(cadastro("MENSAL", "M", null, List.of(
-                item(arroz.getId(), 1, false), item(feijao.getId(), 2, true))), adminToken);
+                item(arroz.getId(), 1), item(feijao.getId(), 2))), adminToken);
 
         mockMvc.perform(get("/api/cestas/{id}", id).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
@@ -76,9 +81,15 @@ class CestaHttpIntegrationTests {
                 .andExpect(jsonPath("$.modalidade").value("MENSAL"))
                 .andExpect(jsonPath("$.tamanho").value("M"))
                 .andExpect(jsonPath("$.subtipo").doesNotExist())
-                .andExpect(jsonPath("$.totalUnidadesPrevistas").value(3));
+                .andExpect(jsonPath("$.totalItensPorCesta").value(3))
+                .andExpect(jsonPath("$.totalUnidadesPrevistas").doesNotExist())
+                .andExpect(jsonPath("$.itens[0].quantidadePorCesta").value(1))
+                .andExpect(jsonPath("$.itens[0].quantidadePrevista").doesNotExist())
+                .andExpect(jsonPath("$.itens[0].condicionadoDisponibilidade").doesNotExist());
 
-        Map<String, Object> atualizacao = atualizacao(List.of(item(arroz.getId(), 4, false)));
+        jdbcTemplate.update("update item_cesta_basica set condicionado_disponibilidade = true where cesta_id = ?", id);
+        entityManager.clear();
+        Map<String, Object> atualizacao = atualizacao(List.of(item(arroz.getId(), 4)));
         atualizacao.put("descricao", "  Nova   descrição  ");
         mockMvc.perform(put("/api/cestas/{id}", id).header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON).content(json(atualizacao)))
@@ -86,7 +97,10 @@ class CestaHttpIntegrationTests {
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.identificacao").value("Cesta M"))
                 .andExpect(jsonPath("$.descricao").value("Nova descrição"))
-                .andExpect(jsonPath("$.totalUnidadesPrevistas").value(4));
+                .andExpect(jsonPath("$.totalItensPorCesta").value(4));
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "select condicionado_disponibilidade from item_cesta_basica where cesta_id = ?",
+                Boolean.class, id));
 
         mockMvc.perform(patch("/api/cestas/{id}/inativar", id).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isNoContent());
@@ -106,13 +120,13 @@ class CestaHttpIntegrationTests {
 
     @Test
     void deveGerarOsCincoNomesDeClassificacao() throws Exception {
-        long p = cadastrar(cadastro("MENSAL", "P", null, List.of(item(arroz.getId(), 1, false))), adminToken);
-        long m = cadastrar(cadastro("MENSAL", "M", null, List.of(item(arroz.getId(), 1, false))), adminToken);
-        long g = cadastrar(cadastro("MENSAL", "G", null, List.of(item(arroz.getId(), 1, false))), adminToken);
+        long p = cadastrar(cadastro("MENSAL", "P", null, List.of(item(arroz.getId(), 1))), adminToken);
+        long m = cadastrar(cadastro("MENSAL", "M", null, List.of(item(arroz.getId(), 1))), adminToken);
+        long g = cadastrar(cadastro("MENSAL", "G", null, List.of(item(arroz.getId(), 1))), adminToken);
         long padrao = cadastrar(cadastro("EMERGENCIAL", null, "PADRAO",
-                List.of(item(arroz.getId(), 1, false))), adminToken);
+                List.of(item(arroz.getId(), 1))), adminToken);
         long duas = cadastrar(cadastro("EMERGENCIAL", null, "DUAS_PESSOAS",
-                List.of(item(arroz.getId(), 1, false))), adminToken);
+                List.of(item(arroz.getId(), 1))), adminToken);
 
         assertNome(p, "Cesta P");
         assertNome(m, "Cesta M");
@@ -124,16 +138,16 @@ class CestaHttpIntegrationTests {
     @Test
     void devePermitirHistoricosInativosEBloquearDuplicidadeAtiva() throws Exception {
         long antiga = cadastrar(cadastro("MENSAL", "P", null,
-                List.of(item(arroz.getId(), 1, false))), adminToken);
+                List.of(item(arroz.getId(), 1))), adminToken);
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cadastro("MENSAL", "P", null, List.of(item(feijao.getId(), 1, false))))))
+                        .content(json(cadastro("MENSAL", "P", null, List.of(item(feijao.getId(), 1))))))
                 .andExpect(status().isConflict());
 
         mockMvc.perform(patch("/api/cestas/{id}/inativar", antiga).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isNoContent());
         long atual = cadastrar(cadastro("MENSAL", "P", null,
-                List.of(item(feijao.getId(), 1, false))), adminToken);
+                List.of(item(feijao.getId(), 1))), adminToken);
         mockMvc.perform(patch("/api/cestas/{id}/reativar", antiga).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isConflict());
         mockMvc.perform(patch("/api/cestas/{id}/inativar", atual).header("Authorization", bearer(adminToken)))
@@ -149,19 +163,19 @@ class CestaHttpIntegrationTests {
     void deveValidarClassificacaoComposicaoEProdutos() throws Exception {
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cadastro("MENSAL", null, null, List.of(item(arroz.getId(), 1, false))))))
+                        .content(json(cadastro("MENSAL", null, null, List.of(item(arroz.getId(), 1))))))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cadastro("MENSAL", "P", "PADRAO", List.of(item(arroz.getId(), 1, false))))))
+                        .content(json(cadastro("MENSAL", "P", "PADRAO", List.of(item(arroz.getId(), 1))))))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cadastro("EMERGENCIAL", null, null, List.of(item(arroz.getId(), 1, false))))))
+                        .content(json(cadastro("EMERGENCIAL", null, null, List.of(item(arroz.getId(), 1))))))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(cadastro("EMERGENCIAL", "P", "PADRAO", List.of(item(arroz.getId(), 1, false))))))
+                        .content(json(cadastro("EMERGENCIAL", "P", "PADRAO", List.of(item(arroz.getId(), 1))))))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -170,11 +184,11 @@ class CestaHttpIntegrationTests {
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(cadastro("EMERGENCIAL", null, "PADRAO",
-                                List.of(item(arroz.getId(), 1, false), item(arroz.getId(), 2, false))))))
+                                List.of(item(arroz.getId(), 1), item(arroz.getId(), 2))))))
                 .andExpect(status().isBadRequest());
 
         Map<String, Object> campoRemovido = cadastro("EMERGENCIAL", null, "PADRAO",
-                List.of(item(arroz.getId(), 1, false)));
+                List.of(item(arroz.getId(), 1)));
         campoRemovido.put("identificacao", "Nome manual");
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON).content(json(campoRemovido)))
@@ -186,21 +200,21 @@ class CestaHttpIntegrationTests {
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(cadastro("EMERGENCIAL", null, "PADRAO",
-                                List.of(item(arroz.getId(), 1, false))))))
+                                List.of(item(arroz.getId(), 1))))))
                 .andExpect(status().isUnprocessableEntity());
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(cadastro("EMERGENCIAL", null, "PADRAO",
-                                List.of(item(999999L, 1, false))))))
+                                List.of(item(999999L, 1))))))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void deveBuscarEFiltrarPorSubtipo() throws Exception {
         cadastrar(cadastro("EMERGENCIAL", null, "PADRAO",
-                List.of(item(arroz.getId(), 1, false))), adminToken);
+                List.of(item(arroz.getId(), 1))), adminToken);
         long duas = cadastrar(cadastro("EMERGENCIAL", null, "DUAS_PESSOAS",
-                List.of(item(feijao.getId(), 1, false))), adminToken);
+                List.of(item(feijao.getId(), 1))), adminToken);
 
         mockMvc.perform(get("/api/cestas")
                         .param("busca", "2 pessoas")
@@ -217,7 +231,7 @@ class CestaHttpIntegrationTests {
     @Test
     void deveBloquearReativacaoComProdutoInativoEPreservarItemHistorico() throws Exception {
         long id = cadastrar(cadastro("EMERGENCIAL", null, "PADRAO",
-                List.of(item(arroz.getId(), 1, false))), adminToken);
+                List.of(item(arroz.getId(), 1))), adminToken);
         mockMvc.perform(patch("/api/cestas/{id}/inativar", id).header("Authorization", bearer(adminToken)))
                 .andExpect(status().isNoContent());
         arroz.setStatus(false);
@@ -241,7 +255,7 @@ class CestaHttpIntegrationTests {
         mockMvc.perform(post("/api/cestas").header("Authorization", bearer(professor))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(cadastro("EMERGENCIAL", null, "PADRAO",
-                                List.of(item(arroz.getId(), 1, false))))))
+                                List.of(item(arroz.getId(), 1))))))
                 .andExpect(status().isForbidden());
     }
 
@@ -291,9 +305,8 @@ class CestaHttpIntegrationTests {
         return dados;
     }
 
-    private Map<String, Object> item(Long produtoId, int quantidade, boolean condicionado) {
-        return Map.of("produtoId", produtoId, "quantidadePrevista", quantidade,
-                "condicionadoDisponibilidade", condicionado);
+    private Map<String, Object> item(Long produtoId, int quantidade) {
+        return Map.of("produtoId", produtoId, "quantidadePorCesta", quantidade);
     }
 
     private void cadastrarUsuario(String nome, String cpf, String usuario, String senha, Perfil perfil) throws Exception {
