@@ -16,7 +16,7 @@ public record CestaResponse(
         SubtipoCesta subtipo,
         String descricao,
         String observacoes,
-        Integer totalUnidadesPrevistas,
+        Integer totalItensPorCesta,
         boolean status,
         LocalDateTime dataCriacao,
         LocalDateTime dataInativacao,

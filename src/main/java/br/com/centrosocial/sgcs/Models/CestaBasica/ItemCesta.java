@@ -27,8 +27,8 @@ public class ItemCesta {
     @JoinColumn(name = "produto_id", nullable = false)
     private Produto produto;
 
-    @Column(nullable = false)
-    private Integer quantidadePrevista;
+    @Column(name = "quantidade_prevista", nullable = false)
+    private Integer quantidadePorCesta;
 
     @Column(nullable = false)
     private boolean condicionadoDisponibilidade;
@@ -38,8 +38,8 @@ public class ItemCesta {
     public void setCesta(Cesta cesta) { this.cesta = cesta; }
     public Produto getProduto() { return produto; }
     public void setProduto(Produto produto) { this.produto = produto; }
-    public Integer getQuantidadePrevista() { return quantidadePrevista; }
-    public void setQuantidadePrevista(Integer quantidadePrevista) { this.quantidadePrevista = quantidadePrevista; }
+    public Integer getQuantidadePorCesta() { return quantidadePorCesta; }
+    public void setQuantidadePorCesta(Integer quantidadePorCesta) { this.quantidadePorCesta = quantidadePorCesta; }
     public boolean isCondicionadoDisponibilidade() { return condicionadoDisponibilidade; }
     public void setCondicionadoDisponibilidade(boolean condicionadoDisponibilidade) { this.condicionadoDisponibilidade = condicionadoDisponibilidade; }
 }

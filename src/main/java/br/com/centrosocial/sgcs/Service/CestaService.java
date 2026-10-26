@@ -154,7 +154,7 @@ public class CestaService {
             validarProdutoDisponivel(produto, produtosJaVinculados);
             ItemCesta item = new ItemCesta();
             item.setProduto(produto);
-            item.setQuantidadePrevista(request.quantidadePrevista());
+            item.setQuantidadePorCesta(request.quantidadePorCesta());
             item.setCondicionadoDisponibilidade(request.condicionadoDisponibilidade());
             return item;
         }).toList();
@@ -176,7 +176,7 @@ public class CestaService {
                 item.setProduto(produto);
                 cesta.getItens().add(item);
             }
-            item.setQuantidadePrevista(request.quantidadePrevista());
+            item.setQuantidadePorCesta(request.quantidadePorCesta());
             item.setCondicionadoDisponibilidade(request.condicionadoDisponibilidade());
         }
     }
@@ -228,7 +228,7 @@ public class CestaService {
             Produto produto = item.getProduto();
             return new ItemCestaResponse(item.getId(), produto.getId(), produto.getNome(), produto.getCategoria(),
                     produto.getTipoEmbalagem(), produto.getEmbalagemOutra(), produto.getQuantidade(),
-                    produto.getUnidadeMedida(), produto.isStatus(), item.getQuantidadePrevista(),
+                    produto.getUnidadeMedida(), produto.isStatus(), item.getQuantidadePorCesta(),
                     item.isCondicionadoDisponibilidade());
         }).toList();
         String identificacaoAnterior = Objects.equals(cesta.getIdentificacao(), cesta.getIdentificacaoAnterior())
@@ -240,7 +240,7 @@ public class CestaService {
     }
 
     private int total(Cesta cesta) {
-        return cesta.getItens().stream().mapToInt(ItemCesta::getQuantidadePrevista).sum();
+        return cesta.getItens().stream().mapToInt(ItemCesta::getQuantidadePorCesta).sum();
     }
 
     private String normalizarOpcional(String valor) {

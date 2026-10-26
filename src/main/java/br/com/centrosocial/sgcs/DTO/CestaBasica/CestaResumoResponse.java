@@ -12,7 +12,7 @@ public record CestaResumoResponse(
         ModalidadeCesta modalidade,
         TamanhoCesta tamanho,
         SubtipoCesta subtipo,
-        Integer totalUnidadesPrevistas,
+        Integer totalItensPorCesta,
         boolean status,
         LocalDateTime dataCriacao,
         LocalDateTime dataInativacao

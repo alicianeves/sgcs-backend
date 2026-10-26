@@ -16,7 +16,7 @@ public record ItemCestaResponse(
         BigDecimal quantidadeApresentacao,
         UnidadeMedida unidadeMedida,
         boolean produtoAtivo,
-        Integer quantidadePrevista,
+        Integer quantidadePorCesta,
         boolean condicionadoDisponibilidade
 ) {
 }
