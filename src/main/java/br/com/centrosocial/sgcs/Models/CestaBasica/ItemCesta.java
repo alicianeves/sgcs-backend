@@ -30,8 +30,12 @@ public class ItemCesta {
     @Column(name = "quantidade_prevista", nullable = false)
     private Integer quantidadePorCesta;
 
-    @Column(nullable = false)
-    private boolean condicionadoDisponibilidade;
+    /**
+     * Campo legado preservado apenas para compatibilidade com registros da V11.
+     * Não participa mais do contrato nem das regras do modelo de cesta.
+     */
+    @Column(name = "condicionado_disponibilidade", nullable = false)
+    private boolean condicionadoDisponibilidadeLegado;
 
     public Long getId() { return id; }
     public Cesta getCesta() { return cesta; }
@@ -40,7 +44,5 @@ public class ItemCesta {
     public void setProduto(Produto produto) { this.produto = produto; }
     public Integer getQuantidadePorCesta() { return quantidadePorCesta; }
     public void setQuantidadePorCesta(Integer quantidadePorCesta) { this.quantidadePorCesta = quantidadePorCesta; }
-    public boolean isCondicionadoDisponibilidade() { return condicionadoDisponibilidade; }
-    public void setCondicionadoDisponibilidade(boolean condicionadoDisponibilidade) { this.condicionadoDisponibilidade = condicionadoDisponibilidade; }
 }
 

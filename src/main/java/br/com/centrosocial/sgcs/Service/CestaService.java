@@ -155,7 +155,6 @@ public class CestaService {
             ItemCesta item = new ItemCesta();
             item.setProduto(produto);
             item.setQuantidadePorCesta(request.quantidadePorCesta());
-            item.setCondicionadoDisponibilidade(request.condicionadoDisponibilidade());
             return item;
         }).toList();
     }
@@ -177,7 +176,6 @@ public class CestaService {
                 cesta.getItens().add(item);
             }
             item.setQuantidadePorCesta(request.quantidadePorCesta());
-            item.setCondicionadoDisponibilidade(request.condicionadoDisponibilidade());
         }
     }
 
@@ -228,8 +226,7 @@ public class CestaService {
             Produto produto = item.getProduto();
             return new ItemCestaResponse(item.getId(), produto.getId(), produto.getNome(), produto.getCategoria(),
                     produto.getTipoEmbalagem(), produto.getEmbalagemOutra(), produto.getQuantidade(),
-                    produto.getUnidadeMedida(), produto.isStatus(), item.getQuantidadePorCesta(),
-                    item.isCondicionadoDisponibilidade());
+                    produto.getUnidadeMedida(), produto.isStatus(), item.getQuantidadePorCesta());
         }).toList();
         String identificacaoAnterior = Objects.equals(cesta.getIdentificacao(), cesta.getIdentificacaoAnterior())
                 ? null : cesta.getIdentificacaoAnterior();
