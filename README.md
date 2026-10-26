@@ -367,7 +367,7 @@ O gerenciamento de modelos e composições exige JWT com perfil `ADMINISTRADOR`,
 `ATENDIMENTO_GESTAO` ou `COLABORADOR`.
 
 ```text
-GET    /api/cestas?busca=&modalidade=&tamanho=&status=
+GET    /api/cestas?busca=&modalidade=&tamanho=&subtipo=&status=
 GET    /api/cestas/{id}
 POST   /api/cestas
 PUT    /api/cestas/{id}
@@ -375,10 +375,18 @@ PATCH  /api/cestas/{id}/inativar
 PATCH  /api/cestas/{id}/reativar
 ```
 
-Modelos mensais exigem tamanho `P`, `M` ou `G`; modelos emergenciais mantêm o
-tamanho nulo. Cada produto pode aparecer uma única vez e a quantidade representa
-unidades completas da apresentação cadastrada. O módulo não movimenta estoque e
-não aceita produtos do Brechó.
+O nome do modelo é gerado pelo backend a partir de sua classificação. Modelos
+mensais exigem tamanho `P`, `M` ou `G` e geram `Cesta P`, `Cesta M` ou `Cesta G`.
+Modelos emergenciais mantêm o tamanho nulo, exigem subtipo `PADRAO` ou
+`DUAS_PESSOAS` e geram `Cesta Emergencial` ou `Cesta Emergencial 2 Pessoas`.
+Somente um modelo ativo de cada classificação é permitido; históricos inativos da
+mesma classificação são preservados. Modalidade, tamanho e subtipo não podem ser
+alterados depois do cadastro.
+
+O `POST` recebe classificação, descrição, observações e itens. O `PUT` recebe
+somente descrição, observações e itens. Cada produto pode aparecer uma única vez e
+a quantidade representa unidades completas da apresentação cadastrada. O módulo
+não movimenta estoque e não aceita produtos do Brechó.
 
 ## Conferir o banco diretamente
 
