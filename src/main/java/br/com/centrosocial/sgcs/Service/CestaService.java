@@ -1,6 +1,7 @@
 package br.com.centrosocial.sgcs.Service;
 
-import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaRequest;
+import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaAtualizacaoRequest;
+import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaCadastroRequest;
 import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaResponse;
 import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaResumoResponse;
 import br.com.centrosocial.sgcs.DTO.CestaBasica.ItemCestaRequest;
@@ -12,6 +13,7 @@ import br.com.centrosocial.sgcs.Models.CestaBasica.Cesta;
 import br.com.centrosocial.sgcs.Models.CestaBasica.ItemCesta;
 import br.com.centrosocial.sgcs.Models.CestaBasica.ModalidadeCesta;
 import br.com.centrosocial.sgcs.Models.CestaBasica.Produto;
+import br.com.centrosocial.sgcs.Models.CestaBasica.SubtipoCesta;
 import br.com.centrosocial.sgcs.Models.CestaBasica.TamanhoCesta;
 import br.com.centrosocial.sgcs.Repository.CestaRepository;
 import br.com.centrosocial.sgcs.Repository.ProdutoRepository;
@@ -21,9 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -39,9 +41,9 @@ public class CestaService {
     }
 
     @Transactional(readOnly = true)
-    public List<CestaResumoResponse> listar(String busca, ModalidadeCesta modalidade,
-                                             TamanhoCesta tamanho, Boolean status) {
-        return cestaRepository.buscar(normalizarOpcional(busca), modalidade, tamanho, status).stream()
+    public List<CestaResumoResponse> listar(String busca, ModalidadeCesta modalidade, TamanhoCesta tamanho,
+                                             SubtipoCesta subtipo, Boolean status) {
+        return cestaRepository.buscar(normalizarOpcional(busca), modalidade, tamanho, subtipo, status).stream()
                 .map(this::toResumo)
                 .toList();
     }
@@ -52,12 +54,21 @@ public class CestaService {
     }
 
     @Transactional
-    public CestaResponse cadastrar(CestaRequest request) {
-        DadosCesta dados = validarENormalizar(request);
-        validarIdentificacaoUnica(dados.chaveIdentificacao(), null);
+    public CestaResponse cadastrar(CestaCadastroRequest request) {
+        ClassificacaoCesta classificacao = validarClassificacao(
+                request.modalidade(), request.tamanho(), request.subtipo());
+        validarClassificacaoAtivaUnica(classificacao.chave(), null);
+        validarProdutosDuplicados(request.itens());
 
         Cesta cesta = new Cesta();
-        aplicar(cesta, dados);
+        cesta.setIdentificacao(classificacao.identificacao());
+        cesta.setIdentificacaoAnterior(null);
+        cesta.setChaveClassificacao(classificacao.chave());
+        cesta.setModalidade(request.modalidade());
+        cesta.setTamanho(request.tamanho());
+        cesta.setSubtipo(request.subtipo());
+        cesta.setDescricao(normalizarOpcional(request.descricao()));
+        cesta.setObservacoes(normalizarOpcional(request.observacoes()));
         cesta.setStatus(true);
         cesta.setDataCriacao(LocalDateTime.now());
         cesta.setDataInativacao(null);
@@ -66,14 +77,14 @@ public class CestaService {
     }
 
     @Transactional
-    public CestaResponse atualizar(Long id, CestaRequest request) {
+    public CestaResponse atualizar(Long id, CestaAtualizacaoRequest request) {
         Cesta cesta = buscar(id);
-        DadosCesta dados = validarENormalizar(request);
-        validarIdentificacaoUnica(dados.chaveIdentificacao(), id);
+        validarProdutosDuplicados(request.itens());
         Set<Long> produtosJaVinculados = cesta.getItens().stream()
                 .map(item -> item.getProduto().getId())
-                .collect(java.util.stream.Collectors.toSet());
-        aplicar(cesta, dados);
+                .collect(Collectors.toSet());
+        cesta.setDescricao(normalizarOpcional(request.descricao()));
+        cesta.setObservacoes(normalizarOpcional(request.observacoes()));
         atualizarItens(cesta, request.itens(), produtosJaVinculados);
         return salvar(cesta);
     }
@@ -97,22 +108,35 @@ public class CestaService {
         if (cesta.getItens().stream().anyMatch(item -> !item.getProduto().isStatus())) {
             throw new BusinessException("A composição possui produto inativo. Atualize-a antes de reativar a cesta.");
         }
+        validarClassificacaoAtivaUnica(cesta.getChaveClassificacao(), cesta.getId());
         cesta.setStatus(true);
         cesta.setDataInativacao(null);
-        cestaRepository.save(cesta);
+        salvar(cesta);
     }
 
-    private DadosCesta validarENormalizar(CestaRequest request) {
-        if (request.modalidade() == ModalidadeCesta.MENSAL && request.tamanho() == null) {
-            throw new IllegalArgumentException("O tamanho é obrigatório para uma cesta mensal.");
+    private ClassificacaoCesta validarClassificacao(ModalidadeCesta modalidade, TamanhoCesta tamanho,
+                                                     SubtipoCesta subtipo) {
+        if (modalidade == ModalidadeCesta.MENSAL) {
+            if (tamanho == null) {
+                throw new IllegalArgumentException("O tamanho é obrigatório para uma cesta mensal.");
+            }
+            if (subtipo != null) {
+                throw new IllegalArgumentException("Uma cesta mensal não deve possuir subtipo.");
+            }
+            return new ClassificacaoCesta("Cesta " + tamanho.name(), "MENSAL:" + tamanho.name());
         }
-        if (request.modalidade() == ModalidadeCesta.EMERGENCIAL && request.tamanho() != null) {
-            throw new IllegalArgumentException("Uma cesta emergencial não deve possuir tamanho.");
+        if (modalidade == ModalidadeCesta.EMERGENCIAL) {
+            if (tamanho != null) {
+                throw new IllegalArgumentException("Uma cesta emergencial não deve possuir tamanho.");
+            }
+            if (subtipo == null) {
+                throw new IllegalArgumentException("O subtipo é obrigatório para uma cesta emergencial.");
+            }
+            String identificacao = subtipo == SubtipoCesta.DUAS_PESSOAS
+                    ? "Cesta Emergencial 2 Pessoas" : "Cesta Emergencial";
+            return new ClassificacaoCesta(identificacao, "EMERGENCIAL:" + subtipo.name());
         }
-        validarProdutosDuplicados(request.itens());
-        String identificacao = normalizarTexto(request.identificacao());
-        return new DadosCesta(identificacao, identificacao.toLowerCase(Locale.ROOT), request.modalidade(),
-                request.tamanho(), normalizarOpcional(request.descricao()), normalizarOpcional(request.observacoes()));
+        throw new IllegalArgumentException("A modalidade é obrigatória.");
     }
 
     private void validarProdutosDuplicados(List<ItemCestaRequest> itens) {
@@ -126,11 +150,8 @@ public class CestaService {
 
     private List<ItemCesta> criarItens(List<ItemCestaRequest> requests, Set<Long> produtosJaVinculados) {
         return requests.stream().map(request -> {
-            Produto produto = produtoRepository.findById(request.produtoId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado."));
-            if (!produto.isStatus() && !produtosJaVinculados.contains(produto.getId())) {
-                throw new BusinessException("Um produto inativo não pode ser incluído na composição.");
-            }
+            Produto produto = buscarProduto(request.produtoId());
+            validarProdutoDisponivel(produto, produtosJaVinculados);
             ItemCesta item = new ItemCesta();
             item.setProduto(produto);
             item.setQuantidadePrevista(request.quantidadePrevista());
@@ -146,11 +167,8 @@ public class CestaService {
         cesta.getItens().removeIf(item -> !solicitados.contains(item.getProduto().getId()));
 
         for (ItemCestaRequest request : requests) {
-            Produto produto = produtoRepository.findById(request.produtoId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado."));
-            if (!produto.isStatus() && !produtosJaVinculados.contains(produto.getId())) {
-                throw new BusinessException("Um produto inativo não pode ser incluído na composição.");
-            }
+            Produto produto = buscarProduto(request.produtoId());
+            validarProdutoDisponivel(produto, produtosJaVinculados);
             ItemCesta item = existentes.get(produto.getId());
             if (item == null) {
                 item = new ItemCesta();
@@ -163,30 +181,35 @@ public class CestaService {
         }
     }
 
-    private void validarIdentificacaoUnica(String chave, Long idAtual) {
-        cestaRepository.findByChaveIdentificacao(chave)
+    private Produto buscarProduto(Long id) {
+        return produtoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado."));
+    }
+
+    private void validarProdutoDisponivel(Produto produto, Set<Long> produtosJaVinculados) {
+        if (!produto.isStatus() && !produtosJaVinculados.contains(produto.getId())) {
+            throw new BusinessException("Um produto inativo não pode ser incluído na composição.");
+        }
+    }
+
+    private void validarClassificacaoAtivaUnica(String chave, Long idAtual) {
+        cestaRepository.findByChaveClassificacaoAndStatusTrue(chave)
                 .filter(cesta -> !cesta.getId().equals(idAtual))
-                .ifPresent(cesta -> { throw new ConflictException("Já existe uma cesta com esta identificação."); });
+                .ifPresent(cesta -> {
+                    throw new ConflictException("Já existe um modelo ativo para esta classificação.");
+                });
     }
 
     private CestaResponse salvar(Cesta cesta) {
         try {
             return toResponse(cestaRepository.saveAndFlush(cesta));
         } catch (DataIntegrityViolationException exception) {
-            if (cestaRepository.findByChaveIdentificacao(cesta.getChaveIdentificacao()).isPresent()) {
-                throw new ConflictException("Já existe uma cesta com esta identificação.");
+            if (cestaRepository.findByChaveClassificacaoAndStatusTrue(cesta.getChaveClassificacao())
+                    .filter(encontrada -> !encontrada.getId().equals(cesta.getId())).isPresent()) {
+                throw new ConflictException("Já existe um modelo ativo para esta classificação.");
             }
             throw exception;
         }
-    }
-
-    private void aplicar(Cesta cesta, DadosCesta dados) {
-        cesta.setIdentificacao(dados.identificacao());
-        cesta.setChaveIdentificacao(dados.chaveIdentificacao());
-        cesta.setModalidade(dados.modalidade());
-        cesta.setTamanho(dados.tamanho());
-        cesta.setDescricao(dados.descricao());
-        cesta.setObservacoes(dados.observacoes());
     }
 
     private Cesta buscar(Long id) {
@@ -196,7 +219,8 @@ public class CestaService {
 
     private CestaResumoResponse toResumo(Cesta cesta) {
         return new CestaResumoResponse(cesta.getId(), cesta.getIdentificacao(), cesta.getModalidade(),
-                cesta.getTamanho(), total(cesta), cesta.isStatus(), cesta.getDataCriacao(), cesta.getDataInativacao());
+                cesta.getTamanho(), cesta.getSubtipo(), total(cesta), cesta.isStatus(), cesta.getDataCriacao(),
+                cesta.getDataInativacao());
     }
 
     private CestaResponse toResponse(Cesta cesta) {
@@ -207,8 +231,11 @@ public class CestaService {
                     produto.getUnidadeMedida(), produto.isStatus(), item.getQuantidadePrevista(),
                     item.isCondicionadoDisponibilidade());
         }).toList();
-        return new CestaResponse(cesta.getId(), cesta.getIdentificacao(), cesta.getModalidade(), cesta.getTamanho(),
-                cesta.getDescricao(), cesta.getObservacoes(), total(cesta), cesta.isStatus(), cesta.getDataCriacao(),
+        String identificacaoAnterior = Objects.equals(cesta.getIdentificacao(), cesta.getIdentificacaoAnterior())
+                ? null : cesta.getIdentificacaoAnterior();
+        return new CestaResponse(cesta.getId(), cesta.getIdentificacao(), identificacaoAnterior,
+                cesta.getModalidade(), cesta.getTamanho(), cesta.getSubtipo(), cesta.getDescricao(),
+                cesta.getObservacoes(), total(cesta), cesta.isStatus(), cesta.getDataCriacao(),
                 cesta.getDataInativacao(), itens);
     }
 
@@ -216,15 +243,9 @@ public class CestaService {
         return cesta.getItens().stream().mapToInt(ItemCesta::getQuantidadePrevista).sum();
     }
 
-    private String normalizarTexto(String valor) {
-        return valor.trim().replaceAll("\\s+", " ");
-    }
-
     private String normalizarOpcional(String valor) {
-        return valor == null || valor.isBlank() ? null : normalizarTexto(valor);
+        return valor == null || valor.isBlank() ? null : valor.trim().replaceAll("\\s+", " ");
     }
 
-    private record DadosCesta(String identificacao, String chaveIdentificacao, ModalidadeCesta modalidade,
-                              TamanhoCesta tamanho, String descricao, String observacoes) { }
+    private record ClassificacaoCesta(String identificacao, String chave) { }
 }
-

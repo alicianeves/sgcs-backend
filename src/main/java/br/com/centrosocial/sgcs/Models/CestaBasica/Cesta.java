@@ -79,10 +79,6 @@ public class Cesta {
     public void setIdentificacaoAnterior(String identificacaoAnterior) { this.identificacaoAnterior = identificacaoAnterior; }
     public String getChaveClassificacao() { return chaveClassificacao; }
     public void setChaveClassificacao(String chaveClassificacao) { this.chaveClassificacao = chaveClassificacao; }
-    @Deprecated(forRemoval = true)
-    public String getChaveIdentificacao() { return chaveClassificacao; }
-    @Deprecated(forRemoval = true)
-    public void setChaveIdentificacao(String chaveIdentificacao) { this.chaveClassificacao = chaveIdentificacao; }
     public ModalidadeCesta getModalidade() { return modalidade; }
     public void setModalidade(ModalidadeCesta modalidade) { this.modalidade = modalidade; }
     public TamanhoCesta getTamanho() { return tamanho; }

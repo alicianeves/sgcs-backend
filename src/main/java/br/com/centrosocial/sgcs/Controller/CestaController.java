@@ -1,9 +1,11 @@
 package br.com.centrosocial.sgcs.Controller;
 
-import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaRequest;
+import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaAtualizacaoRequest;
+import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaCadastroRequest;
 import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaResponse;
 import br.com.centrosocial.sgcs.DTO.CestaBasica.CestaResumoResponse;
 import br.com.centrosocial.sgcs.Models.CestaBasica.ModalidadeCesta;
+import br.com.centrosocial.sgcs.Models.CestaBasica.SubtipoCesta;
 import br.com.centrosocial.sgcs.Models.CestaBasica.TamanhoCesta;
 import br.com.centrosocial.sgcs.Service.CestaService;
 import jakarta.validation.Valid;
@@ -34,8 +36,9 @@ public class CestaController {
     public List<CestaResumoResponse> listar(@RequestParam(required = false) String busca,
                                             @RequestParam(required = false) ModalidadeCesta modalidade,
                                             @RequestParam(required = false) TamanhoCesta tamanho,
+                                            @RequestParam(required = false) SubtipoCesta subtipo,
                                             @RequestParam(required = false) Boolean status) {
-        return cestaService.listar(busca, modalidade, tamanho, status);
+        return cestaService.listar(busca, modalidade, tamanho, subtipo, status);
     }
 
     @GetMapping("/{id}")
@@ -44,12 +47,12 @@ public class CestaController {
     }
 
     @PostMapping
-    public ResponseEntity<CestaResponse> cadastrar(@Valid @RequestBody CestaRequest request) {
+    public ResponseEntity<CestaResponse> cadastrar(@Valid @RequestBody CestaCadastroRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(cestaService.cadastrar(request));
     }
 
     @PutMapping("/{id}")
-    public CestaResponse atualizar(@PathVariable Long id, @Valid @RequestBody CestaRequest request) {
+    public CestaResponse atualizar(@PathVariable Long id, @Valid @RequestBody CestaAtualizacaoRequest request) {
         return cestaService.atualizar(id, request);
     }
 
