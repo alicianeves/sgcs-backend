@@ -384,9 +384,15 @@ mesma classificação são preservados. Modalidade, tamanho e subtipo não podem
 alterados depois do cadastro.
 
 O `POST` recebe classificação, descrição, observações e itens. O `PUT` recebe
-somente descrição, observações e itens. Cada produto pode aparecer uma única vez e
-a quantidade representa unidades completas da apresentação cadastrada. O módulo
-não movimenta estoque e não aceita produtos do Brechó.
+somente descrição, observações e itens. Em cada item, `quantidadePorCesta`
+representa quantas unidades completas da apresentação são usadas para compor uma
+única cesta. A resposta `totalItensPorCesta` é a soma dessas unidades na composição
+unitária; não representa cestas montadas ou disponíveis.
+
+O cadastro do modelo não movimenta estoque. Montagem, saldo de cestas prontas e
+entrega ainda não existem neste módulo. O campo legado de disponibilidade dos itens
+não faz parte da API e ajustes de composição emergencial serão responsabilidade da
+futura operação de montagem. Produtos do Brechó não são aceitos.
 
 ## Conferir o banco diretamente
 

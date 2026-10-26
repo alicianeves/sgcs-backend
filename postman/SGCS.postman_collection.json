@@ -749,10 +749,10 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"modalidade\":\"EMERGENCIAL\",\"tamanho\":null,\"subtipo\":\"DUAS_PESSOAS\",\"descricao\":\"Modelo emergencial reduzido\",\"observacoes\":null,\"itens\":[{\"produtoId\":{{produtoId}},\"quantidadePrevista\":2,\"condicionadoDisponibilidade\":false}]}", "options": { "raw": { "language": "json" } } },
+            "body": { "mode": "raw", "raw": "{\"modalidade\":\"EMERGENCIAL\",\"tamanho\":null,\"subtipo\":\"DUAS_PESSOAS\",\"descricao\":\"Modelo emergencial reduzido\",\"observacoes\":null,\"itens\":[{\"produtoId\":{{produtoId}},\"quantidadePorCesta\":2}]}", "options": { "raw": { "language": "json" } } },
             "url": "{{baseUrl}}/api/cestas"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cesta criada', () => pm.response.to.have.status(201));", "const body = pm.response.json(); pm.collectionVariables.set('cestaId', body.id); pm.expect(body.identificacao).to.eql('Cesta Emergencial 2 Pessoas'); pm.expect(body.totalUnidadesPrevistas).to.eql(2);"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Modelo criado', () => pm.response.to.have.status(201));", "const body = pm.response.json(); pm.collectionVariables.set('cestaId', body.id); pm.expect(body.identificacao).to.eql('Cesta Emergencial 2 Pessoas'); pm.expect(body.totalItensPorCesta).to.eql(2);"] } }]
         },
         {
           "name": "Listar modelos de cesta",
@@ -769,10 +769,10 @@
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"descricao\":\"Modelo emergencial atualizado\",\"observacoes\":null,\"itens\":[{\"produtoId\":{{produtoId}},\"quantidadePrevista\":3,\"condicionadoDisponibilidade\":false}]}", "options": { "raw": { "language": "json" } } },
+            "body": { "mode": "raw", "raw": "{\"descricao\":\"Modelo emergencial atualizado\",\"observacoes\":null,\"itens\":[{\"produtoId\":{{produtoId}},\"quantidadePorCesta\":3}]}", "options": { "raw": { "language": "json" } } },
             "url": "{{baseUrl}}/api/cestas/{{cestaId}}"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Composição atualizada', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().totalUnidadesPrevistas).to.eql(3);"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Composição unitária atualizada', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().totalItensPorCesta).to.eql(3);"] } }]
         },
         {
           "name": "Inativar modelo",
