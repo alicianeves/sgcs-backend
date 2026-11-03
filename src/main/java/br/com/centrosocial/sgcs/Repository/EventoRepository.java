@@ -40,4 +40,15 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
 
     @Query("select e from Evento e join fetch e.proprietario p where e.id = :id and p.id = :usuarioId")
     Optional<Evento> findProprioById(@Param("id") Long id, @Param("usuarioId") Long usuarioId);
+
+    @Query("""
+            select e from Evento e
+            where e.proprietario.id = :proprietarioId
+              and e.status = true
+              and e.tituloNormalizado = :titulo
+              and (:ignorarId is null or e.id <> :ignorarId)
+            """)
+    List<Evento> findAtivosParaConflito(@Param("proprietarioId") Long proprietarioId,
+                                        @Param("titulo") String titulo,
+                                        @Param("ignorarId") Long ignorarId);
 }

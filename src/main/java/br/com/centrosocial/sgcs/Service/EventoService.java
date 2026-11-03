@@ -3,12 +3,14 @@ package br.com.centrosocial.sgcs.Service;
 import br.com.centrosocial.sgcs.DTO.Agenda.EventoRequest;
 import br.com.centrosocial.sgcs.DTO.Agenda.EventoResponse;
 import br.com.centrosocial.sgcs.Exception.BusinessException;
+import br.com.centrosocial.sgcs.Exception.ConflictException;
 import br.com.centrosocial.sgcs.Exception.ResourceNotFoundException;
 import br.com.centrosocial.sgcs.Models.Agenda.Evento;
 import br.com.centrosocial.sgcs.Models.Agenda.TipoEvento;
 import br.com.centrosocial.sgcs.Models.Agenda.VisibilidadeEvento;
 import br.com.centrosocial.sgcs.Models.Pessoa.Fisica;
 import br.com.centrosocial.sgcs.Repository.EventoRepository;
+import br.com.centrosocial.sgcs.Repository.EventoTituloLockRepository;
 import br.com.centrosocial.sgcs.Repository.FisicaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,12 +26,14 @@ import java.util.Locale;
 @Service
 public class EventoService {
     private final EventoRepository eventoRepository;
+    private final EventoTituloLockRepository eventoTituloLockRepository;
     private final FisicaRepository fisicaRepository;
     private final Clock institutionalClock;
 
-    public EventoService(EventoRepository eventoRepository, FisicaRepository fisicaRepository,
-                         Clock institutionalClock) {
+    public EventoService(EventoRepository eventoRepository, EventoTituloLockRepository eventoTituloLockRepository,
+                         FisicaRepository fisicaRepository, Clock institutionalClock) {
         this.eventoRepository = eventoRepository;
+        this.eventoTituloLockRepository = eventoTituloLockRepository;
         this.fisicaRepository = fisicaRepository;
         this.institutionalClock = institutionalClock;
     }
@@ -57,6 +61,9 @@ public class EventoService {
         validarInicioNaoPassado(periodo);
         Fisica proprietario = fisicaRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
+        String tituloNormalizado = normalizarTitulo(request.titulo());
+        bloquearTitulo(usuarioId, tituloNormalizado);
+        validarConflito(usuarioId, tituloNormalizado, periodo, null);
         Evento evento = new Evento();
         preencher(evento, request, periodo);
         evento.setProprietario(proprietario);
@@ -72,6 +79,11 @@ public class EventoService {
         Periodo periodo = normalizarPeriodo(request);
         validarPeriodo(periodo);
         if (!mesmoPeriodo(evento, periodo)) validarInicioNaoPassado(periodo);
+        if (evento.isStatus()) {
+            String tituloNormalizado = normalizarTitulo(request.titulo());
+            bloquearTitulo(usuarioId, tituloNormalizado);
+            validarConflito(usuarioId, tituloNormalizado, periodo, evento.getId());
+        }
         preencher(evento, request, periodo);
         return toResponse(eventoRepository.save(evento), usuarioId);
     }
@@ -89,6 +101,9 @@ public class EventoService {
     public void reativar(Long id, Long usuarioId) {
         Evento evento = buscarProprio(id, usuarioId);
         if (evento.isStatus()) return;
+        Periodo periodo = periodoDoEvento(evento);
+        bloquearTitulo(usuarioId, evento.getTituloNormalizado());
+        validarConflito(usuarioId, evento.getTituloNormalizado(), periodo, evento.getId());
         evento.setStatus(true);
         evento.setDataInativacao(null);
         eventoRepository.save(evento);
@@ -143,7 +158,7 @@ public class EventoService {
     private void preencher(Evento evento, EventoRequest request, Periodo periodo) {
         String titulo = normalizarTexto(request.titulo());
         evento.setTitulo(titulo);
-        evento.setTituloNormalizado(titulo.toLowerCase(Locale.ROOT));
+        evento.setTituloNormalizado(normalizarTitulo(titulo));
         evento.setTipo(request.tipo());
         evento.setPublicoAlvo(normalizarOpcional(request.publicoAlvo()));
         evento.setDataInicio(periodo.dataInicio());
@@ -172,6 +187,44 @@ public class EventoService {
 
     private String normalizarTexto(String valor) {
         return valor.trim().replaceAll("\\s+", " ");
+    }
+
+    private String normalizarTitulo(String titulo) {
+        return normalizarTexto(titulo).toLowerCase(Locale.ROOT);
+    }
+
+    private void bloquearTitulo(Long proprietarioId, String tituloNormalizado) {
+        eventoTituloLockRepository.garantir(proprietarioId, tituloNormalizado);
+        eventoTituloLockRepository.bloquear(proprietarioId, tituloNormalizado)
+                .orElseThrow(() -> new IllegalStateException("Não foi possível bloquear o título do evento."));
+    }
+
+    private void validarConflito(Long proprietarioId, String tituloNormalizado, Periodo periodo, Long ignorarId) {
+        boolean conflito = eventoRepository.findAtivosParaConflito(proprietarioId, tituloNormalizado, ignorarId)
+                .stream().map(this::periodoDoEvento).anyMatch(existente -> sobrepoe(periodo, existente));
+        if (conflito) {
+            throw new ConflictException("Já existe um evento ativo com este título no período informado.");
+        }
+    }
+
+    private boolean sobrepoe(Periodo primeiro, Periodo segundo) {
+        if (primeiro.horarioInicio() == null || segundo.horarioInicio() == null) {
+            return !primeiro.dataFim().isBefore(segundo.dataInicio())
+                    && !segundo.dataFim().isBefore(primeiro.dataInicio());
+        }
+        LocalDateTime inicioPrimeiro = LocalDateTime.of(primeiro.dataInicio(), primeiro.horarioInicio());
+        LocalDateTime inicioSegundo = LocalDateTime.of(segundo.dataInicio(), segundo.horarioInicio());
+        if (primeiro.horarioFim() == null || segundo.horarioFim() == null) {
+            return inicioPrimeiro.equals(inicioSegundo);
+        }
+        LocalDateTime fimPrimeiro = LocalDateTime.of(primeiro.dataFim(), primeiro.horarioFim());
+        LocalDateTime fimSegundo = LocalDateTime.of(segundo.dataFim(), segundo.horarioFim());
+        return inicioPrimeiro.isBefore(fimSegundo) && inicioSegundo.isBefore(fimPrimeiro);
+    }
+
+    private Periodo periodoDoEvento(Evento evento) {
+        return new Periodo(evento.getDataInicio(), evento.getHorarioInicio(), evento.getDataFim(),
+                evento.getHorarioFim(), evento.isDiaInteiro());
     }
 
     private LocalDateTime agora() {
