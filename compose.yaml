@@ -24,6 +24,7 @@ services:
       DB_PASSWORD: root123
       JWT_SECRET: ${JWT_SECRET:-sgcs-development-secret-key-change-production}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-PT8H}
+      INSTITUTION_ZONE: ${INSTITUTION_ZONE:-America/Sao_Paulo}
     ports:
       - "8080:8080"
     depends_on:

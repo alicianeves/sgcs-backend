@@ -13,18 +13,25 @@ import br.com.centrosocial.sgcs.Repository.FisicaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class EventoService {
     private final EventoRepository eventoRepository;
     private final FisicaRepository fisicaRepository;
+    private final Clock institutionalClock;
 
-    public EventoService(EventoRepository eventoRepository, FisicaRepository fisicaRepository) {
+    public EventoService(EventoRepository eventoRepository, FisicaRepository fisicaRepository,
+                         Clock institutionalClock) {
         this.eventoRepository = eventoRepository;
         this.fisicaRepository = fisicaRepository;
+        this.institutionalClock = institutionalClock;
     }
 
     @Transactional(readOnly = true)
@@ -33,7 +40,7 @@ public class EventoService {
         if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim)) {
             throw new BusinessException("A data inicial não pode ser posterior à data final.");
         }
-        String termo = normalizar(busca);
+        String termo = normalizarOpcional(busca);
         return eventoRepository.buscarVisiveis(usuarioId, termo, tipo, dataInicio, dataFim, status, visibilidade)
                 .stream().map(evento -> toResponse(evento, usuarioId)).toList();
     }
@@ -45,23 +52,27 @@ public class EventoService {
 
     @Transactional
     public EventoResponse cadastrar(EventoRequest request, Long usuarioId) {
-        validar(request);
+        Periodo periodo = normalizarPeriodo(request);
+        validarPeriodo(periodo);
+        validarInicioNaoPassado(periodo);
         Fisica proprietario = fisicaRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
         Evento evento = new Evento();
-        preencher(evento, request);
+        preencher(evento, request, periodo);
         evento.setProprietario(proprietario);
         evento.setStatus(true);
-        evento.setDataCriacao(LocalDateTime.now());
+        evento.setDataCriacao(agora());
         evento.setDataInativacao(null);
         return toResponse(eventoRepository.save(evento), usuarioId);
     }
 
     @Transactional
     public EventoResponse atualizar(Long id, EventoRequest request, Long usuarioId) {
-        validar(request);
         Evento evento = buscarProprio(id, usuarioId);
-        preencher(evento, request);
+        Periodo periodo = normalizarPeriodo(request);
+        validarPeriodo(periodo);
+        if (!mesmoPeriodo(evento, periodo)) validarInicioNaoPassado(periodo);
+        preencher(evento, request, periodo);
         return toResponse(eventoRepository.save(evento), usuarioId);
     }
 
@@ -70,7 +81,7 @@ public class EventoService {
         Evento evento = buscarProprio(id, usuarioId);
         if (!evento.isStatus()) return;
         evento.setStatus(false);
-        evento.setDataInativacao(LocalDateTime.now());
+        evento.setDataInativacao(agora());
         eventoRepository.save(evento);
     }
 
@@ -83,29 +94,65 @@ public class EventoService {
         eventoRepository.save(evento);
     }
 
-    private void validar(EventoRequest request) {
-        if (request.diaInteiro()) return;
-        if (request.horarioInicio() == null || request.horarioFim() == null) {
-            throw new BusinessException("Informe os horários de início e fim ou marque o evento como dia todo.");
+    private Periodo normalizarPeriodo(EventoRequest request) {
+        LocalDate dataFim = request.dataFim() == null ? request.dataInicio() : request.dataFim();
+        LocalTime horarioInicio = request.diaInteiro() ? null : request.horarioInicio();
+        LocalTime horarioFim = request.diaInteiro() ? null : request.horarioFim();
+        return new Periodo(request.dataInicio(), horarioInicio, dataFim, horarioFim, request.diaInteiro());
+    }
+
+    private void validarPeriodo(Periodo periodo) {
+        if (periodo.dataFim().isBefore(periodo.dataInicio())) {
+            throw new BusinessException("A data de término não pode ser anterior à data de início.");
         }
-        LocalDateTime inicio = LocalDateTime.of(request.dataInicio(), request.horarioInicio());
-        LocalDateTime fim = LocalDateTime.of(request.dataFim(), request.horarioFim());
-        if (!fim.isAfter(inicio)) {
-            throw new BusinessException("O fim do evento deve ser posterior ao início.");
+        if (periodo.horarioInicio() == null && periodo.horarioFim() != null) {
+            throw new BusinessException("Informe o horário de início antes do horário de término.");
+        }
+        if (periodo.horarioInicio() != null && periodo.horarioFim() == null
+                && !periodo.dataFim().equals(periodo.dataInicio())) {
+            throw new BusinessException("Informe o horário de término para eventos com data final diferente.");
+        }
+        if (periodo.horarioInicio() != null && periodo.horarioFim() != null) {
+            LocalDateTime inicio = LocalDateTime.of(periodo.dataInicio(), periodo.horarioInicio());
+            LocalDateTime fim = LocalDateTime.of(periodo.dataFim(), periodo.horarioFim());
+            if (!fim.isAfter(inicio)) {
+                throw new BusinessException("O horário de término deve ser posterior ao horário de início.");
+            }
         }
     }
 
-    private void preencher(Evento evento, EventoRequest request) {
-        evento.setTitulo(request.titulo().trim());
+    private void validarInicioNaoPassado(Periodo periodo) {
+        LocalDateTime agora = agora();
+        if (periodo.dataInicio().isBefore(agora.toLocalDate())) {
+            throw new BusinessException("A data de início não pode ser anterior à data atual.");
+        }
+        if (periodo.dataInicio().equals(agora.toLocalDate()) && periodo.horarioInicio() != null
+                && !periodo.horarioInicio().isAfter(agora.toLocalTime())) {
+            throw new BusinessException("O horário de início deve ser posterior ao horário atual.");
+        }
+    }
+
+    private boolean mesmoPeriodo(Evento evento, Periodo periodo) {
+        return evento.getDataInicio().equals(periodo.dataInicio())
+                && evento.getDataFim().equals(periodo.dataFim())
+                && java.util.Objects.equals(evento.getHorarioInicio(), periodo.horarioInicio())
+                && java.util.Objects.equals(evento.getHorarioFim(), periodo.horarioFim())
+                && evento.isDiaInteiro() == periodo.diaInteiro();
+    }
+
+    private void preencher(Evento evento, EventoRequest request, Periodo periodo) {
+        String titulo = normalizarTexto(request.titulo());
+        evento.setTitulo(titulo);
+        evento.setTituloNormalizado(titulo.toLowerCase(Locale.ROOT));
         evento.setTipo(request.tipo());
-        evento.setPublicoAlvo(normalizar(request.publicoAlvo()));
-        evento.setDataInicio(request.dataInicio());
-        evento.setDataFim(request.diaInteiro() ? request.dataInicio() : request.dataFim());
-        evento.setDiaInteiro(request.diaInteiro());
-        evento.setHorarioInicio(request.diaInteiro() ? null : request.horarioInicio());
-        evento.setHorarioFim(request.diaInteiro() ? null : request.horarioFim());
-        evento.setLocal(normalizar(request.local()));
-        evento.setDescricao(normalizar(request.descricao()));
+        evento.setPublicoAlvo(normalizarOpcional(request.publicoAlvo()));
+        evento.setDataInicio(periodo.dataInicio());
+        evento.setDataFim(periodo.dataFim());
+        evento.setDiaInteiro(periodo.diaInteiro());
+        evento.setHorarioInicio(periodo.horarioInicio());
+        evento.setHorarioFim(periodo.horarioFim());
+        evento.setLocal(normalizarOpcional(request.local()));
+        evento.setDescricao(normalizarOpcional(request.descricao()));
         evento.setVisibilidade(request.visibilidade());
     }
 
@@ -119,8 +166,16 @@ public class EventoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Evento não encontrado."));
     }
 
-    private String normalizar(String valor) {
-        return valor == null || valor.isBlank() ? null : valor.trim();
+    private String normalizarOpcional(String valor) {
+        return valor == null || valor.isBlank() ? null : normalizarTexto(valor);
+    }
+
+    private String normalizarTexto(String valor) {
+        return valor.trim().replaceAll("\\s+", " ");
+    }
+
+    private LocalDateTime agora() {
+        return LocalDateTime.now(institutionalClock).truncatedTo(ChronoUnit.MINUTES);
     }
 
     private EventoResponse toResponse(Evento evento, Long usuarioId) {
@@ -130,5 +185,9 @@ public class EventoService {
                 evento.getDescricao(), evento.getVisibilidade(), evento.getProprietario().getId(),
                 evento.getProprietario().getNome(), evento.getProprietario().getId().equals(usuarioId),
                 evento.isStatus(), evento.getDataCriacao(), evento.getDataInativacao());
+    }
+
+    private record Periodo(LocalDate dataInicio, LocalTime horarioInicio, LocalDate dataFim,
+                           LocalTime horarioFim, boolean diaInteiro) {
     }
 }
