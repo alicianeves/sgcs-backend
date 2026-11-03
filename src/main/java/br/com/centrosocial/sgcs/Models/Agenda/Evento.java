@@ -17,6 +17,9 @@ public class Evento {
     @Column(nullable = false, length = 150)
     private String titulo;
 
+    @Column(nullable = false, length = 150)
+    private String tituloNormalizado;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private TipoEvento tipo;
@@ -63,6 +66,8 @@ public class Evento {
     public void setId(Long id) { this.id = id; }
     public String getTitulo() { return titulo; }
     public void setTitulo(String titulo) { this.titulo = titulo; }
+    public String getTituloNormalizado() { return tituloNormalizado; }
+    public void setTituloNormalizado(String tituloNormalizado) { this.tituloNormalizado = tituloNormalizado; }
     public TipoEvento getTipo() { return tipo; }
     public void setTipo(TipoEvento tipo) { this.tipo = tipo; }
     public String getPublicoAlvo() { return publicoAlvo; }

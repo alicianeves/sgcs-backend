@@ -15,7 +15,7 @@ public record EventoRequest(
         @Size(max = 150) String publicoAlvo,
         @NotNull LocalDate dataInicio,
         LocalTime horarioInicio,
-        @NotNull LocalDate dataFim,
+        LocalDate dataFim,
         LocalTime horarioFim,
         @NotNull Boolean diaInteiro,
         @Size(max = 150) String local,
