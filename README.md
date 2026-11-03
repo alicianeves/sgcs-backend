@@ -320,10 +320,20 @@ Exemplo de evento de dia inteiro:
 }
 ```
 
-Quando `diaInteiro` for `false`, as datas e os horários de início e fim são obrigatórios,
-e o fim deve ser posterior ao início. Eventos de dia inteiro usam uma única data e mantêm
-os horários nulos. Os filtros de período retornam eventos que se sobrepõem ao intervalo
-consultado e nunca expõem eventos privados de outro usuário. Não existe exclusão física.
+Novos eventos usam o fuso institucional `America/Sao_Paulo` e não podem começar no
+passado. Na data atual, um horário inicial informado deve ser posterior ao minuto atual;
+eventos sem horário continuam permitidos. `dataFim`, `horarioInicio` e `horarioFim` são
+opcionais. A data final ausente assume a inicial, o horário final isolado é inválido e um
+intervalo completo deve terminar depois do início. Eventos de dia inteiro podem abranger
+várias datas e mantêm os horários nulos.
+
+Títulos são comparados sem diferença de caixa ou espaços repetidos. O mesmo proprietário
+pode repetir um título em períodos distintos, mas não pode manter eventos ativos com esse
+título em períodos sobrepostos. Intervalos consecutivos são permitidos, eventos inativos
+não bloqueiam novos agendamentos e a reativação repete a verificação. Eventos históricos
+continuam consultáveis e podem receber correções não temporais. Os filtros de período
+retornam eventos que tocam o intervalo consultado, sem expor eventos privados alheios.
+Não existe exclusão física.
 
 ## Famílias e atendimento de idosas
 

@@ -498,6 +498,7 @@
     },
     {
       "name": "09 - Agenda",
+      "description": "Novos eventos não podem começar no passado. Data final e horários são opcionais. Eventos ativos do mesmo proprietário e com o mesmo título normalizado não podem ter períodos sobrepostos; intervalos consecutivos são permitidos.",
       "item": [
         {
           "name": "Cadastrar evento público",
@@ -519,7 +520,7 @@
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"titulo\":\"Reunião reservada\",\"tipo\":\"REUNIAO\",\"publicoAlvo\":\"Equipe técnica\",\"dataInicio\":\"2026-11-10\",\"horarioInicio\":null,\"dataFim\":\"2026-11-10\",\"horarioFim\":null,\"diaInteiro\":true,\"local\":null,\"descricao\":null,\"visibilidade\":\"PRIVADO\"}", "options": { "raw": { "language": "json" } } },
+            "body": { "mode": "raw", "raw": "{\"titulo\":\"Reunião reservada\",\"tipo\":\"REUNIAO\",\"publicoAlvo\":\"Equipe técnica\",\"dataInicio\":\"2026-11-10\",\"horarioInicio\":null,\"dataFim\":null,\"horarioFim\":null,\"diaInteiro\":true,\"local\":null,\"descricao\":null,\"visibilidade\":\"PRIVADO\"}", "options": { "raw": { "language": "json" } } },
             "url": "{{baseUrl}}/api/eventos/{{eventoId}}"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Evento atualizado', () => pm.response.to.have.status(200));"] } }]
