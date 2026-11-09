@@ -61,6 +61,8 @@ public class SecurityConfig {
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO")
                         .requestMatchers("/api/tipos-despesa/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
+                        .requestMatchers("/api/despesas/**")
+                        .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
                         .requestMatchers("/api/produtos/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
                         .requestMatchers("/api/cestas/**")
