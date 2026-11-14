@@ -21,6 +21,7 @@
     { "key": "familiaId", "value": "" },
     { "key": "atendimentoId", "value": "" },
     { "key": "tipoDespesaId", "value": "" },
+    { "key": "despesaId", "value": "" },
     { "key": "produtoId", "value": "" },
     { "key": "cestaId", "value": "" },
     { "key": "produtoBrechoId", "value": "" },
@@ -783,6 +784,51 @@
         {
           "name": "Reativar modelo",
           "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/cestas/{{cestaId}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "14 - Despesas fixas",
+      "item": [
+        {
+          "name": "Cadastrar despesa fixa",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"descricao\":\"Conta de energia\",\"tipoDespesaId\":{{tipoDespesaId}},\"valor\":350.75,\"dataVencimento\":\"2026-11-15\",\"observacoes\":\"Referente à sede principal\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/despesas"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Despesa criada', () => pm.response.to.have.status(201));", "const body = pm.response.json(); pm.collectionVariables.set('despesaId', body.id); pm.expect(body.status).to.eql(true);"] } }]
+        },
+        {
+          "name": "Listar despesas com filtros",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/despesas?busca=energia&tipoDespesaId={{tipoDespesaId}}&dataVencimentoInicio=2026-01-01&dataVencimentoFim=2026-12-31&status=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista despesas filtradas', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;"] } }]
+        },
+        {
+          "name": "Consultar despesa",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/despesas/{{despesaId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Despesa consultada', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Editar despesa",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"descricao\":\"Conta de energia atualizada\",\"tipoDespesaId\":{{tipoDespesaId}},\"valor\":400.00,\"dataVencimento\":\"2026-11-20\",\"observacoes\":null}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/despesas/{{despesaId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Despesa atualizada', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Inativar despesa",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/despesas/{{despesaId}}/inativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Inativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar despesa",
+          "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/despesas/{{despesaId}}/reativar" },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
         }
       ]

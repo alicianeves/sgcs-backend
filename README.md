@@ -147,6 +147,35 @@ O corpo de cadastro e alteração possui o formato:
 O nome é obrigatório e único em todo o cadastro. Não existe exclusão física: a
 inativação registra `dataInativacao`, e a reativação limpa essa data.
 
+## Despesas fixas
+
+O gerenciamento de despesas exige JWT e aceita os perfis `ADMINISTRADOR`,
+`ATENDIMENTO_GESTAO` e `COLABORADOR`. O perfil `PROFESSOR_INSTRUTOR` não possui acesso.
+
+```text
+GET   /api/despesas?busca=&tipoDespesaId=&dataVencimentoInicio=&dataVencimentoFim=&status=
+GET   /api/despesas/{id}
+POST  /api/despesas
+PUT   /api/despesas/{id}
+PATCH /api/despesas/{id}/inativar
+PATCH /api/despesas/{id}/reativar
+```
+
+```json
+{
+  "descricao": "Conta de energia",
+  "tipoDespesaId": 3,
+  "valor": 350.75,
+  "dataVencimento": "2026-11-15",
+  "observacoes": "Referente à sede principal"
+}
+```
+
+Cada vencimento é cadastrado individualmente. Datas vencidas são aceitas e descrições
+podem se repetir. Novos vínculos exigem um tipo ativo; despesas históricas continuam
+consultáveis quando seu tipo for inativado. O cadastro não gera pagamento, movimento
+financeiro ou alteração no caixa. Não existe exclusão física.
+
 ## Produtos de cestas básicas
 
 Os endpoints de produtos exigem JWT e aceitam os perfis `ADMINISTRADOR`,
@@ -471,6 +500,7 @@ Para executar o fluxo completo, abra o **Collection Runner** e mantenha a ordem 
 11. Produtos de cestas básicas
 12. Produtos do Brechó
 13. Modelos de cesta básica
+14. Despesas fixas
 
 O primeiro setup aceita `201 Created` em banco vazio ou `409 Conflict` quando o administrador
 `admin` já existe. Para repetir todos os casos positivos, o banco deve possuir esse administrador
