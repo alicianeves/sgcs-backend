@@ -1,0 +1,17 @@
+package br.com.centrosocial.sgcs.Models.AtendimentoRestrito;
+
+public enum OperacaoAuditoriaRestrita {
+    CADASTRAR_ATENDIMENTO,
+    EDITAR_ATENDIMENTO,
+    LISTAR_ATENDIMENTOS,
+    CONSULTAR_ATENDIMENTO,
+    CONSULTAR_VERSOES,
+    CONSULTAR_AUDITORIA,
+    LISTAR_PESSOAS,
+    LISTAR_TIPOS,
+    CONSULTAR_TIPO,
+    CADASTRAR_TIPO,
+    EDITAR_TIPO,
+    INATIVAR_TIPO,
+    REATIVAR_TIPO
+}
