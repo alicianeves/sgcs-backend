@@ -4,16 +4,22 @@ import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoAtual
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoCadastroRequest;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoResumoResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoVersaoResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AuditoriaAtendimentoRestritoResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PaginaResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PessoaAtendimentoRestritoResponse;
 import br.com.centrosocial.sgcs.Exception.BusinessException;
 import br.com.centrosocial.sgcs.Exception.ConflictException;
 import br.com.centrosocial.sgcs.Exception.ResourceNotFoundException;
 import br.com.centrosocial.sgcs.Models.AtendimentoRestrito.AtendimentoRestrito;
+import br.com.centrosocial.sgcs.Models.AtendimentoRestrito.AtendimentoRestritoVersao;
+import br.com.centrosocial.sgcs.Models.AtendimentoRestrito.AuditoriaAtendimentoRestrito;
 import br.com.centrosocial.sgcs.Models.AtendimentoRestrito.TipoAtendimentoRestrito;
 import br.com.centrosocial.sgcs.Models.Familia.Familia;
 import br.com.centrosocial.sgcs.Models.Pessoa.Fisica;
 import br.com.centrosocial.sgcs.Repository.AtendimentoRestritoRepository;
+import br.com.centrosocial.sgcs.Repository.AtendimentoRestritoVersaoRepository;
+import br.com.centrosocial.sgcs.Repository.AuditoriaAtendimentoRestritoRepository;
 import br.com.centrosocial.sgcs.Repository.FisicaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -34,17 +40,23 @@ public class AtendimentoRestritoService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final AtendimentoRestritoRepository repository;
+    private final AtendimentoRestritoVersaoRepository versaoRepository;
+    private final AuditoriaAtendimentoRestritoRepository auditoriaRepository;
     private final FisicaRepository fisicaRepository;
     private final TipoAtendimentoRestritoService tipoService;
     private final ConfidentialDataCryptoService cryptoService;
     private final Clock institutionalClock;
 
     public AtendimentoRestritoService(AtendimentoRestritoRepository repository,
+                                      AtendimentoRestritoVersaoRepository versaoRepository,
+                                      AuditoriaAtendimentoRestritoRepository auditoriaRepository,
                                       FisicaRepository fisicaRepository,
                                       TipoAtendimentoRestritoService tipoService,
                                       ConfidentialDataCryptoService cryptoService,
                                       Clock institutionalClock) {
         this.repository = repository;
+        this.versaoRepository = versaoRepository;
+        this.auditoriaRepository = auditoriaRepository;
         this.fisicaRepository = fisicaRepository;
         this.tipoService = tipoService;
         this.cryptoService = cryptoService;
@@ -86,6 +98,19 @@ public class AtendimentoRestritoService {
         return toResponse(buscarDetalhado(id));
     }
 
+    @Transactional(readOnly = true)
+    public List<AtendimentoRestritoVersaoResponse> listarVersoes(Long id) {
+        AtendimentoRestrito atendimento = buscarDetalhado(id);
+        return versaoRepository.buscarVersoes(id).stream()
+                .map(versao -> toVersaoResponse(atendimento, versao)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditoriaAtendimentoRestritoResponse> listarAuditoria(Long id) {
+        buscarDetalhado(id);
+        return auditoriaRepository.buscarPorAtendimento(id).stream().map(this::toAuditoriaResponse).toList();
+    }
+
     @Transactional
     public CadastroResult cadastrar(AtendimentoRestritoCadastroRequest request,
                                      String idempotencyKey,
@@ -122,6 +147,7 @@ public class AtendimentoRestritoService {
         atendimento.setObservacoesCriptografadas(cryptoService.criptografar(
                 atendimento.getContextoCriptografico(), "observacoes", 0, observacoes));
         AtendimentoRestrito saved = repository.saveAndFlush(atendimento);
+        salvarVersao(saved, ator, "Registro inicial");
         return new CadastroResult(toResponse(saved), true);
     }
 
@@ -150,7 +176,9 @@ public class AtendimentoRestritoService {
         atendimento.setAtualizadoPor(ator);
         atendimento.setDataAtualizacao(LocalDateTime.now(institutionalClock));
         try {
-            return toResponse(repository.saveAndFlush(atendimento));
+            AtendimentoRestrito saved = repository.saveAndFlush(atendimento);
+            salvarVersao(saved, ator, normalizarMotivo(request.motivoAlteracao()));
+            return toResponse(saved);
         } catch (ObjectOptimisticLockingFailureException exception) {
             throw new ConflictException("Este atendimento foi alterado por outra pessoa. Recarregue os dados.");
         }
@@ -227,6 +255,14 @@ public class AtendimentoRestritoService {
         return normalized;
     }
 
+    private String normalizarMotivo(String value) {
+        String normalized = value == null ? null : value.trim().replaceAll("\\s+", " ");
+        if (normalized == null || normalized.isEmpty()) {
+            throw new IllegalArgumentException("O motivo da alteração é obrigatório.");
+        }
+        return normalized;
+    }
+
     private String normalizarOpcional(String value) {
         if (value == null) return null;
         String normalized = value.strip();
@@ -260,6 +296,42 @@ public class AtendimentoRestritoService {
                 atendimento.getAtualizadoPor() == null ? null : atendimento.getAtualizadoPor().getId(),
                 atendimento.getAtualizadoPor() == null ? null : atendimento.getAtualizadoPor().getNome(),
                 versao, atendimento.getDataCriacao(), atendimento.getDataAtualizacao());
+    }
+
+    private void salvarVersao(AtendimentoRestrito atendimento, Fisica autor, String motivo) {
+        AtendimentoRestritoVersao versao = new AtendimentoRestritoVersao();
+        versao.setAtendimento(atendimento);
+        versao.setNumeroVersao(atendimento.getVersao());
+        versao.setTipo(atendimento.getTipo());
+        versao.setDataHoraAtendimento(atendimento.getDataHoraAtendimento());
+        versao.setRelatoCriptografado(atendimento.getRelatoCriptografado());
+        versao.setObservacoesCriptografadas(atendimento.getObservacoesCriptografadas());
+        versao.setAlteradoPor(autor);
+        versao.setDataAlteracao(atendimento.getDataAtualizacao() == null
+                ? atendimento.getDataCriacao() : atendimento.getDataAtualizacao());
+        versao.setMotivoAlteracao(motivo);
+        versaoRepository.save(versao);
+    }
+
+    private AtendimentoRestritoVersaoResponse toVersaoResponse(AtendimentoRestrito atendimento,
+                                                                AtendimentoRestritoVersao versao) {
+        return new AtendimentoRestritoVersaoResponse(versao.getNumeroVersao(),
+                tipoService.toResponse(versao.getTipo()), versao.getDataHoraAtendimento().toLocalDate(),
+                versao.getDataHoraAtendimento().toLocalTime(),
+                cryptoService.descriptografar(atendimento.getContextoCriptografico(), "relato",
+                        versao.getNumeroVersao(), versao.getRelatoCriptografado()),
+                cryptoService.descriptografar(atendimento.getContextoCriptografico(), "observacoes",
+                        versao.getNumeroVersao(), versao.getObservacoesCriptografadas()),
+                versao.getAlteradoPor().getId(), versao.getAlteradoPor().getNome(),
+                versao.getDataAlteracao(), versao.getMotivoAlteracao());
+    }
+
+    private AuditoriaAtendimentoRestritoResponse toAuditoriaResponse(AuditoriaAtendimentoRestrito auditoria) {
+        return new AuditoriaAtendimentoRestritoResponse(auditoria.getId(),
+                auditoria.getAtendimento() == null ? null : auditoria.getAtendimento().getId(),
+                auditoria.getAtor().getId(), auditoria.getAtor().getNome(), auditoria.getOperacao(),
+                auditoria.getResultado(), auditoria.getDataHora(), auditoria.getCorrelacao(),
+                auditoria.getCodigoResultado(), auditoria.getQuantidadeResultados());
     }
 
     private PessoaAtendimentoRestritoResponse toPessoa(Fisica pessoa) {

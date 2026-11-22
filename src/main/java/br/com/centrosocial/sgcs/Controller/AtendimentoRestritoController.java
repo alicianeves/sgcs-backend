@@ -4,6 +4,8 @@ import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoAtual
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoCadastroRequest;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoResumoResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoVersaoResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AuditoriaAtendimentoRestritoResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PaginaResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PessoaAtendimentoRestritoResponse;
 import br.com.centrosocial.sgcs.Service.AtendimentoRestritoService;
@@ -56,6 +58,16 @@ public class AtendimentoRestritoController {
     @GetMapping("/{id}")
     public AtendimentoRestritoResponse buscarPorId(@PathVariable Long id) {
         return service.buscarPorId(id);
+    }
+
+    @GetMapping("/{id}/versoes")
+    public List<AtendimentoRestritoVersaoResponse> listarVersoes(@PathVariable Long id) {
+        return service.listarVersoes(id);
+    }
+
+    @GetMapping("/{id}/auditoria")
+    public List<AuditoriaAtendimentoRestritoResponse> listarAuditoria(@PathVariable Long id) {
+        return service.listarAuditoria(id);
     }
 
     @PostMapping
