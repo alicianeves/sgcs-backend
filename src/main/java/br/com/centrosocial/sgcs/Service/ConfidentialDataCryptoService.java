@@ -1,6 +1,7 @@
 package br.com.centrosocial.sgcs.Service;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Cipher;
@@ -27,6 +28,7 @@ public class ConfidentialDataCryptoService {
     private final SecretKeySpec hmacKey;
     private final SecureRandom secureRandom;
 
+    @Autowired
     public ConfidentialDataCryptoService(
             @Value("${app.confidential-data-key-v1}") String encodedKey) {
         this(encodedKey, new SecureRandom());
