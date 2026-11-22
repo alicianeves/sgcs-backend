@@ -25,6 +25,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-sgcs-development-secret-key-change-production}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-PT8H}
       INSTITUTION_ZONE: ${INSTITUTION_ZONE:-America/Sao_Paulo}
+      CONFIDENTIAL_DATA_KEY_V1: ${CONFIDENTIAL_DATA_KEY_V1:?Defina CONFIDENTIAL_DATA_KEY_V1 no ambiente}
     ports:
       - "8080:8080"
     depends_on:
