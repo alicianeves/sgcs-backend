@@ -1,0 +1,280 @@
+package br.com.centrosocial.sgcs.Service;
+
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoAtualizacaoRequest;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoCadastroRequest;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoResumoResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PaginaResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PessoaAtendimentoRestritoResponse;
+import br.com.centrosocial.sgcs.Exception.BusinessException;
+import br.com.centrosocial.sgcs.Exception.ConflictException;
+import br.com.centrosocial.sgcs.Exception.ResourceNotFoundException;
+import br.com.centrosocial.sgcs.Models.AtendimentoRestrito.AtendimentoRestrito;
+import br.com.centrosocial.sgcs.Models.AtendimentoRestrito.TipoAtendimentoRestrito;
+import br.com.centrosocial.sgcs.Models.Familia.Familia;
+import br.com.centrosocial.sgcs.Models.Pessoa.Fisica;
+import br.com.centrosocial.sgcs.Repository.AtendimentoRestritoRepository;
+import br.com.centrosocial.sgcs.Repository.FisicaRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class AtendimentoRestritoService {
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private final AtendimentoRestritoRepository repository;
+    private final FisicaRepository fisicaRepository;
+    private final TipoAtendimentoRestritoService tipoService;
+    private final ConfidentialDataCryptoService cryptoService;
+    private final Clock institutionalClock;
+
+    public AtendimentoRestritoService(AtendimentoRestritoRepository repository,
+                                      FisicaRepository fisicaRepository,
+                                      TipoAtendimentoRestritoService tipoService,
+                                      ConfidentialDataCryptoService cryptoService,
+                                      Clock institutionalClock) {
+        this.repository = repository;
+        this.fisicaRepository = fisicaRepository;
+        this.tipoService = tipoService;
+        this.cryptoService = cryptoService;
+        this.institutionalClock = institutionalClock;
+    }
+
+    @Transactional(readOnly = true)
+    public PaginaResponse<AtendimentoRestritoResumoResponse> listar(String busca, Long tipoId,
+                                                                    LocalDate dataInicio, LocalDate dataFim,
+                                                                    int page, int size) {
+        validarPaginacao(page, size);
+        if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim)) {
+            throw new BusinessException("A data inicial não pode ser posterior à data final.");
+        }
+        LocalDateTime inicio = dataInicio == null ? null : dataInicio.atStartOfDay();
+        LocalDateTime fimExclusivo = dataFim == null ? null : dataFim.plusDays(1).atStartOfDay();
+        PageRequest pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Order.desc("dataHoraAtendimento"), Sort.Order.desc("id")));
+        Page<AtendimentoRestritoResumoResponse> result = repository
+                .buscar(normalizarBusca(busca), tipoId, inicio, fimExclusivo, pageable)
+                .map(this::toResumo);
+        return PaginaResponse.from(result);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PessoaAtendimentoRestritoResponse> buscarPessoas(String busca, int limit) {
+        if (limit < 1 || limit > 100) {
+            throw new IllegalArgumentException("O limite deve estar entre 1 e 100.");
+        }
+        String termo = normalizarBusca(busca);
+        String documento = termo == null ? null : termo.replaceAll("\\D", "");
+        if (documento != null && documento.isEmpty()) documento = null;
+        return fisicaRepository.buscarElegiveisAtendimentoRestrito(termo, documento,
+                        PageRequest.of(0, limit)).getContent().stream().map(this::toPessoa).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AtendimentoRestritoResponse buscarPorId(Long id) {
+        return toResponse(buscarDetalhado(id));
+    }
+
+    @Transactional
+    public CadastroResult cadastrar(AtendimentoRestritoCadastroRequest request,
+                                     String idempotencyKey,
+                                     Long atorId) {
+        String key = validarChaveIdempotencia(idempotencyKey);
+        Fisica ator = fisicaRepository.buscarPorIdComBloqueio(atorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário autenticado não encontrado."));
+        String relato = normalizarRelato(request.relato());
+        String observacoes = normalizarOpcional(request.observacoes());
+        LocalDateTime dataHora = validarDataHora(request.data(), request.horario());
+        String resumo = cryptoService.resumoIdempotencia(canonico(request, relato, observacoes, dataHora));
+
+        var existente = repository.findByAutorOriginalIdAndChaveIdempotencia(atorId, key);
+        if (existente.isPresent()) {
+            if (!cryptoService.resumosIguais(existente.get().getResumoRequisicao(), resumo)) {
+                throw new ConflictException("A chave de idempotência já foi usada com dados diferentes.");
+            }
+            return new CadastroResult(toResponse(buscarDetalhado(existente.get().getId())), false);
+        }
+
+        Fisica pessoa = buscarPessoaAtiva(request.pessoaId());
+        TipoAtendimentoRestrito tipo = buscarTipoParaNovoVinculo(request.tipoId());
+        AtendimentoRestrito atendimento = new AtendimentoRestrito();
+        atendimento.setContextoCriptografico(UUID.randomUUID().toString());
+        atendimento.setPessoa(pessoa);
+        atendimento.setTipo(tipo);
+        atendimento.setDataHoraAtendimento(dataHora);
+        atendimento.setAutorOriginal(ator);
+        atendimento.setDataCriacao(LocalDateTime.now(institutionalClock));
+        atendimento.setChaveIdempotencia(key);
+        atendimento.setResumoRequisicao(resumo);
+        atendimento.setRelatoCriptografado(cryptoService.criptografar(
+                atendimento.getContextoCriptografico(), "relato", 0, relato));
+        atendimento.setObservacoesCriptografadas(cryptoService.criptografar(
+                atendimento.getContextoCriptografico(), "observacoes", 0, observacoes));
+        AtendimentoRestrito saved = repository.saveAndFlush(atendimento);
+        return new CadastroResult(toResponse(saved), true);
+    }
+
+    @Transactional
+    public AtendimentoRestritoResponse atualizar(Long id,
+                                                  AtendimentoRestritoAtualizacaoRequest request,
+                                                  Long atorId) {
+        AtendimentoRestrito atendimento = buscarDetalhado(id);
+        if (!request.versao().equals(atendimento.getVersao())) {
+            throw new ConflictException("Este atendimento foi alterado por outra pessoa. Recarregue os dados.");
+        }
+        Fisica ator = fisicaRepository.findById(atorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário autenticado não encontrado."));
+        TipoAtendimentoRestrito tipo = buscarTipoParaEdicao(request.tipoId(), atendimento.getTipo());
+        LocalDateTime dataHora = validarDataHora(request.data(), request.horario());
+        String relato = normalizarRelato(request.relato());
+        String observacoes = normalizarOpcional(request.observacoes());
+        long proximaVersao = atendimento.getVersao() + 1;
+
+        atendimento.setTipo(tipo);
+        atendimento.setDataHoraAtendimento(dataHora);
+        atendimento.setRelatoCriptografado(cryptoService.criptografar(
+                atendimento.getContextoCriptografico(), "relato", proximaVersao, relato));
+        atendimento.setObservacoesCriptografadas(cryptoService.criptografar(
+                atendimento.getContextoCriptografico(), "observacoes", proximaVersao, observacoes));
+        atendimento.setAtualizadoPor(ator);
+        atendimento.setDataAtualizacao(LocalDateTime.now(institutionalClock));
+        try {
+            return toResponse(repository.saveAndFlush(atendimento));
+        } catch (ObjectOptimisticLockingFailureException exception) {
+            throw new ConflictException("Este atendimento foi alterado por outra pessoa. Recarregue os dados.");
+        }
+    }
+
+    AtendimentoRestrito buscarDetalhado(Long id) {
+        return repository.buscarDetalhado(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Atendimento confidencial não encontrado."));
+    }
+
+    private Fisica buscarPessoaAtiva(Long id) {
+        Fisica pessoa = fisicaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pessoa Física não encontrada."));
+        if (!pessoa.isStatus()) {
+            throw new BusinessException("Somente Pessoas Físicas ativas podem receber novos atendimentos.");
+        }
+        return pessoa;
+    }
+
+    private TipoAtendimentoRestrito buscarTipoParaNovoVinculo(Long id) {
+        TipoAtendimentoRestrito tipo = tipoService.buscarEntidade(id);
+        if (!tipo.isStatus()) {
+            throw new BusinessException("O tipo de atendimento selecionado está inativo.");
+        }
+        return tipo;
+    }
+
+    private TipoAtendimentoRestrito buscarTipoParaEdicao(Long id, TipoAtendimentoRestrito atual) {
+        if (atual.getId().equals(id)) return atual;
+        return buscarTipoParaNovoVinculo(id);
+    }
+
+    private LocalDateTime validarDataHora(LocalDate data, LocalTime horario) {
+        LocalDateTime value = LocalDateTime.of(data, horario);
+        if (value.isAfter(LocalDateTime.now(institutionalClock))) {
+            throw new BusinessException("A data e o horário do atendimento não podem estar no futuro.");
+        }
+        return value;
+    }
+
+    private String validarChaveIdempotencia(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("O cabeçalho Idempotency-Key é obrigatório.");
+        }
+        String normalized = value.trim();
+        if (normalized.length() > 128 || normalized.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("O cabeçalho Idempotency-Key é inválido.");
+        }
+        return normalized;
+    }
+
+    private void validarPaginacao(int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("A página não pode ser negativa.");
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("O tamanho da página deve estar entre 1 e 100.");
+        }
+    }
+
+    private String canonico(AtendimentoRestritoCadastroRequest request, String relato,
+                            String observacoes, LocalDateTime dataHora) {
+        return request.pessoaId() + "|" + request.tipoId() + "|" + dataHora + "|"
+                + componenteCanonico(relato) + "|" + componenteCanonico(observacoes);
+    }
+
+    private String componenteCanonico(String value) {
+        return value == null ? "-1:" : value.length() + ":" + value;
+    }
+
+    private String normalizarRelato(String value) {
+        String normalized = value == null ? null : value.strip();
+        if (normalized == null || normalized.isEmpty()) {
+            throw new IllegalArgumentException("O relato é obrigatório.");
+        }
+        return normalized;
+    }
+
+    private String normalizarOpcional(String value) {
+        if (value == null) return null;
+        String normalized = value.strip();
+        return normalized.isEmpty() ? null : normalized;
+    }
+
+    private String normalizarBusca(String value) {
+        if (value == null) return null;
+        String normalized = value.trim().replaceAll("\\s+", " ");
+        return normalized.isEmpty() ? null : normalized;
+    }
+
+    private AtendimentoRestritoResumoResponse toResumo(AtendimentoRestrito atendimento) {
+        return new AtendimentoRestritoResumoResponse(atendimento.getId(), toPessoa(atendimento.getPessoa()),
+                tipoService.toResponse(atendimento.getTipo()), atendimento.getDataHoraAtendimento().toLocalDate(),
+                atendimento.getDataHoraAtendimento().toLocalTime(), atendimento.getAutorOriginal().getId(),
+                atendimento.getAutorOriginal().getNome(), atendimento.getVersao(), atendimento.getDataCriacao(),
+                atendimento.getDataAtualizacao());
+    }
+
+    private AtendimentoRestritoResponse toResponse(AtendimentoRestrito atendimento) {
+        long versao = atendimento.getVersao() == null ? 0 : atendimento.getVersao();
+        return new AtendimentoRestritoResponse(atendimento.getId(), toPessoa(atendimento.getPessoa()),
+                tipoService.toResponse(atendimento.getTipo()), atendimento.getDataHoraAtendimento().toLocalDate(),
+                atendimento.getDataHoraAtendimento().toLocalTime(),
+                cryptoService.descriptografar(atendimento.getContextoCriptografico(), "relato", versao,
+                        atendimento.getRelatoCriptografado()),
+                cryptoService.descriptografar(atendimento.getContextoCriptografico(), "observacoes", versao,
+                        atendimento.getObservacoesCriptografadas()),
+                atendimento.getAutorOriginal().getId(), atendimento.getAutorOriginal().getNome(),
+                atendimento.getAtualizadoPor() == null ? null : atendimento.getAtualizadoPor().getId(),
+                atendimento.getAtualizadoPor() == null ? null : atendimento.getAtualizadoPor().getNome(),
+                versao, atendimento.getDataCriacao(), atendimento.getDataAtualizacao());
+    }
+
+    private PessoaAtendimentoRestritoResponse toPessoa(Fisica pessoa) {
+        Familia familia = pessoa.getFamilia();
+        return new PessoaAtendimentoRestritoResponse(pessoa.getId(), pessoa.getNome(), mascararCpf(pessoa.getCpf()),
+                pessoa.getDataNascimento(), familia == null ? null : familia.getId(),
+                familia == null ? null : familia.getNome());
+    }
+
+    private String mascararCpf(String cpf) {
+        if (cpf == null) return null;
+        String digits = cpf.replaceAll("\\D", "");
+        if (digits.length() != 11) return "***.***.***-**";
+        return "***." + digits.substring(3, 6) + "." + digits.substring(6, 9) + "-**";
+    }
+
+    public record CadastroResult(AtendimentoRestritoResponse atendimento, boolean criado) { }
+}

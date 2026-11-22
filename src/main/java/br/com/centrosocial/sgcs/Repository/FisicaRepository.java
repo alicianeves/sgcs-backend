@@ -7,7 +7,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 import java.util.List;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 
 public interface FisicaRepository extends JpaRepository<Fisica, Long> {
     boolean existsByCpf(String cpf);
@@ -35,4 +39,26 @@ public interface FisicaRepository extends JpaRepository<Fisica, Long> {
             order by lower(f.nome), f.id
             """)
     List<Fisica> buscarInstrutoresAtivos(@Param("perfil") Perfil perfil, @Param("busca") String busca);
+
+    @Query(value = """
+            select f from Fisica f
+            left join fetch f.familia familia
+            where f.status = true
+              and (:busca is null or lower(f.nome) like lower(concat('%', :busca, '%'))
+                   or (:documento is not null and f.cpf like concat('%', :documento, '%')))
+            order by lower(f.nome), f.id
+            """,
+            countQuery = """
+            select count(f) from Fisica f
+            where f.status = true
+              and (:busca is null or lower(f.nome) like lower(concat('%', :busca, '%'))
+                   or (:documento is not null and f.cpf like concat('%', :documento, '%')))
+            """)
+    Page<Fisica> buscarElegiveisAtendimentoRestrito(@Param("busca") String busca,
+                                                     @Param("documento") String documento,
+                                                     Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select f from Fisica f where f.id = :id")
+    Optional<Fisica> buscarPorIdComBloqueio(@Param("id") Long id);
 }
