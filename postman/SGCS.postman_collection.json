@@ -34,6 +34,8 @@
     { "key": "emailTeste", "value": "" },
     { "key": "cnpjTeste", "value": "" },
     { "key": "colaboradorToken", "value": "" }
+    ,{ "key": "tipoAtendimentoRestritoId", "value": "" }
+    ,{ "key": "atendimentoRestritoId", "value": "" }
   ],
   "item": [
     {
@@ -830,6 +832,69 @@
           "name": "Reativar despesa",
           "request": { "method": "PATCH", "header": [], "url": "{{baseUrl}}/api/despesas/{{despesaId}}/reativar" },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reativação retorna 204', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "15 - Atendimentos confidenciais",
+      "item": [
+        {
+          "name": "Cadastrar tipo de atendimento restrito",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nome\":\"Acolhimento social reservado\",\"descricao\":\"Atendimento com conteúdo confidencial\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/tipos-atendimento-restrito"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Tipo criado', () => pm.expect([201, 409]).to.include(pm.response.code));", "if (pm.response.code === 201) pm.collectionVariables.set('tipoAtendimentoRestritoId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Listar tipos de atendimento restrito",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/tipos-atendimento-restrito?status=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Tipos consultados', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Cadastrar atendimento confidencial",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"pessoaId\":{{fisicaId}},\"tipoId\":{{tipoAtendimentoRestritoId}},\"data\":\"2026-11-20\",\"horario\":\"10:00\",\"relato\":\"Relato reservado para validação local\",\"observacoes\":\"Observação reservada\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/atendimentos-restritos"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Atendimento criado', () => pm.response.to.have.status(201));", "const body = pm.response.json(); pm.collectionVariables.set('atendimentoRestritoId', body.id); pm.collectionVariables.set('atendimentoRestritoVersao', body.versao); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');"] } }]
+        },
+        {
+          "name": "Listar atendimentos sem conteúdo confidencial",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/atendimentos-restritos?page=0&size=12" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista paginada', () => pm.response.to.have.status(200));", "const body = pm.response.json(); pm.expect(body.content).to.be.an('array'); if (body.content.length) { pm.expect(body.content[0]).to.not.have.property('relato'); pm.expect(body.content[0]).to.not.have.property('observacoes'); }"] } }]
+        },
+        {
+          "name": "Consultar atendimento confidencial",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/atendimentos-restritos/{{atendimentoRestritoId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Detalhe consultado', () => pm.response.to.have.status(200));", "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); pm.collectionVariables.set('atendimentoRestritoVersao', pm.response.json().versao);"] } }]
+        },
+        {
+          "name": "Editar atendimento confidencial",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"tipoId\":{{tipoAtendimentoRestritoId}},\"data\":\"2026-11-20\",\"horario\":\"10:30\",\"relato\":\"Relato reservado atualizado\",\"observacoes\":null,\"versao\":{{atendimentoRestritoVersao}},\"motivoAlteracao\":\"Correção de informação registrada\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/atendimentos-restritos/{{atendimentoRestritoId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Atendimento atualizado', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('atendimentoRestritoVersao', pm.response.json().versao);"] } }]
+        },
+        {
+          "name": "Consultar versões do atendimento",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/atendimentos-restritos/{{atendimentoRestritoId}}/versoes" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Versões consultadas', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;"] } }]
+        },
+        {
+          "name": "Consultar auditoria do atendimento",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/atendimentos-restritos/{{atendimentoRestritoId}}/auditoria" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Auditoria consultada', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.be.an('array');"] } }]
         }
       ]
     }

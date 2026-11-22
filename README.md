@@ -433,6 +433,40 @@ entrega ainda não existem neste módulo. O campo legado de disponibilidade dos 
 não faz parte da API e ajustes de composição emergencial serão responsabilidade da
 futura operação de montagem. Produtos do Brechó não são aceitos.
 
+## Atendimentos confidenciais
+
+O novo módulo é independente do atendimento assistencial de Idosas. Administrador e
+Atendimento/Gestão podem consultar e editar registros; somente Administrador gerencia o
+catálogo de tipos.
+
+```text
+GET  /api/atendimentos-restritos?busca=&tipoId=&dataInicio=&dataFim=&page=0&size=12
+GET  /api/atendimentos-restritos/pessoas?busca=&limit=20
+GET  /api/atendimentos-restritos/{id}
+POST /api/atendimentos-restritos
+PUT  /api/atendimentos-restritos/{id}
+GET  /api/atendimentos-restritos/{id}/versoes
+GET  /api/atendimentos-restritos/{id}/auditoria
+```
+
+O `POST` exige `Idempotency-Key`. Relato e observações são cifrados com AES-256-GCM e
+as respostas usam `no-store`. Antes de iniciar o backend, gere uma chave Base64 de 32
+bytes e defina `CONFIDENTIAL_DATA_KEY_V1`. Um modelo sem valor real está em
+`.env.example`; o arquivo `.env` local é ignorado pelo Git.
+
+```powershell
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+$env:CONFIDENTIAL_DATA_KEY_V1 = [Convert]::ToBase64String($bytes)
+docker compose up --build -d
+```
+
+Reutilizar a mesma chave com o mesmo conteúdo devolve o registro já criado. Alterar o
+conteúdo com a chave já utilizada retorna `409`. Edições exigem `versao` e
+`motivoAlteracao`, geram snapshot cifrado e retornam `409` quando outra pessoa já salvou
+uma versão mais recente. A documentação detalhada e os diagramas estão em
+`docs/estoria-15-atendimento-restrito.md`.
+
 ## Conferir o banco diretamente
 
 Abra o cliente do MySQL dentro do contêiner:
@@ -501,6 +535,7 @@ Para executar o fluxo completo, abra o **Collection Runner** e mantenha a ordem 
 12. Produtos do Brechó
 13. Modelos de cesta básica
 14. Despesas fixas
+15. Atendimentos confidenciais
 
 O primeiro setup aceita `201 Created` em banco vazio ou `409 Conflict` quando o administrador
 `admin` já existe. Para repetir todos os casos positivos, o banco deve possuir esse administrador
