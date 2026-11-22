@@ -2,6 +2,9 @@ package br.com.centrosocial.sgcs.Config;
 
 import br.com.centrosocial.sgcs.Repository.FisicaRepository;
 import br.com.centrosocial.sgcs.Models.Pessoa.TipoCadastro;
+import br.com.centrosocial.sgcs.Models.AtendimentoRestrito.OperacaoAuditoriaRestrita;
+import br.com.centrosocial.sgcs.Models.AtendimentoRestrito.ResultadoAuditoriaRestrita;
+import br.com.centrosocial.sgcs.Service.AuditoriaAtendimentoRestritoService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,11 +37,13 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import jakarta.servlet.http.HttpServletResponse;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
@@ -46,7 +51,8 @@ import static org.springframework.security.config.Customizer.withDefaults;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            AuditoriaAtendimentoRestritoService auditoriaService) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
                 .cors(withDefaults())
@@ -58,6 +64,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/cadastros/contextuais/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
                         .requestMatchers("/api/familias/**", "/api/atendimentos/**")
+                        .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO")
+                        .requestMatchers(HttpMethod.GET, "/api/tipos-atendimento-restrito/**")
+                        .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO")
+                        .requestMatchers("/api/tipos-atendimento-restrito/**")
+                        .hasRole("ADMINISTRADOR")
+                        .requestMatchers("/api/atendimentos-restritos/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO")
                         .requestMatchers("/api/tipos-despesa/**")
                         .hasAnyRole("ADMINISTRADOR", "ATENDIMENTO_GESTAO", "COLABORADOR")
@@ -84,6 +96,27 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                 )
+                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler((request, response, exception) -> {
+                    var authentication = org.springframework.security.core.context.SecurityContextHolder
+                            .getContext().getAuthentication();
+                    boolean atendimentoRestrito = request.getRequestURI().startsWith("/api/atendimentos-restritos");
+                    boolean tipoRestrito = request.getRequestURI().startsWith("/api/tipos-atendimento-restrito");
+                    if ((atendimentoRestrito || tipoRestrito)
+                            && authentication != null
+                            && authentication.getPrincipal() instanceof Jwt jwt
+                            && jwt.getClaim("pessoaId") instanceof Number pessoaId) {
+                        try {
+                            auditoriaService.registrar(pessoaId.longValue(), null,
+                                    atendimentoRestrito ? OperacaoAuditoriaRestrita.LISTAR_ATENDIMENTOS
+                                            : OperacaoAuditoriaRestrita.LISTAR_TIPOS,
+                                    ResultadoAuditoriaRestrita.FALHA, UUID.randomUUID().toString(),
+                                    "HTTP_403", null);
+                        } catch (RuntimeException ignored) {
+                            // A falha de auditoria não altera a resposta de autorização.
+                        }
+                    }
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "Acesso negado.");
+                }))
                 .build();
     }
 
@@ -94,7 +127,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        configuration.setExposedHeaders(List.of("X-Correlation-ID"));
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
