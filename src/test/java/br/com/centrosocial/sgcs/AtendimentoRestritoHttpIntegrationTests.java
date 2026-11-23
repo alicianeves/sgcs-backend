@@ -3,6 +3,11 @@ package br.com.centrosocial.sgcs;
 import br.com.centrosocial.sgcs.DTO.Auth.LoginRequest;
 import br.com.centrosocial.sgcs.DTO.Auth.SetupRequest;
 import br.com.centrosocial.sgcs.Models.Pessoa.Fisica;
+import br.com.centrosocial.sgcs.Models.Familia.Familia;
+import br.com.centrosocial.sgcs.Models.Familia.AvaliacaoFamilia;
+import br.com.centrosocial.sgcs.Repository.FamiliaRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.EntityManager;
 import br.com.centrosocial.sgcs.Models.Pessoa.Perfil;
 import br.com.centrosocial.sgcs.Models.Pessoa.TipoCadastro;
 import br.com.centrosocial.sgcs.Repository.AtendimentoRestritoRepository;
@@ -38,7 +43,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -51,6 +55,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(AtendimentoRestritoHttpIntegrationTests.FixedClockConfig.class)
 class AtendimentoRestritoHttpIntegrationTests {
     @Autowired MockMvc mockMvc;
+    @Autowired FamiliaRepository familiaRepository;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManager entityManager;
     @Autowired ObjectMapper objectMapper;
     @Autowired AuthService authService;
     @Autowired FisicaRepository fisicaRepository;
@@ -69,14 +76,14 @@ class AtendimentoRestritoHttpIntegrationTests {
                 "admin@sgcs.test", "admin", "senhaAdmin123"));
         adminToken = autenticar("admin", "senhaAdmin123");
         pessoaAtendida = pessoa("Pessoa Atendida", "11144477735", true, null, null, null);
+        pessoaAtendida.setFamilia(familia("Família em avaliação", null));
     }
 
     @Test
     void deveCadastrarComIdempotenciaCriptografiaEListaSemConteudo() throws Exception {
-        long tipoId = cadastrarTipo("Atendimento social");
         String key = UUID.randomUUID().toString();
-        Map<String, Object> request = atendimento(pessoaAtendida.getId(), tipoId,
-                "2026-11-21", "14:30", "Relato extremamente confidencial", "Observação reservada");
+        Map<String, Object> request = atendimento(pessoaAtendida.getId(),
+                "2026-11-22", "12:00", "Relato extremamente confidencial", "Observação reservada");
 
         String response = mockMvc.perform(post("/api/atendimentos-restritos")
                         .header("Authorization", bearer(adminToken))
@@ -120,18 +127,27 @@ class AtendimentoRestritoHttpIntegrationTests {
 
     @Test
     void deveEditarComVersaoMotivoEHistoricoCriptografado() throws Exception {
-        long tipoId = cadastrarTipo("Acolhimento");
-        long id = cadastrarAtendimento(atendimento(pessoaAtendida.getId(), tipoId,
-                "2026-11-20", "09:15", "Primeiro relato", null), UUID.randomUUID().toString(), adminToken);
+        long id = cadastrarAtendimento(atendimento(pessoaAtendida.getId(),
+                "2026-11-22", "12:10", "Primeiro relato", null), UUID.randomUUID().toString(), adminToken);
+        LocalDateTime dataLegada = LocalDateTime.parse("2026-11-20T09:15:00");
+        entityManager.flush();
+        jdbc.update("update atendimento_restrito set data_hora_atendimento = ? where id = ?", dataLegada, id);
+        jdbc.update("update atendimento_restrito_versao set data_hora_atendimento = ? where atendimento_id = ?", dataLegada, id);
+        entityManager.clear();
 
         Map<String, Object> update = new LinkedHashMap<>();
-        update.put("tipoId", tipoId);
         update.put("data", "2026-11-20");
-        update.put("horario", "10:00");
+        update.put("horario", "09:16");
         update.put("relato", "Relato atualizado");
         update.put("observacoes", "  observação atual  ");
         update.put("versao", 0);
         update.put("motivoAlteracao", "  Correção solicitada pela gestão  ");
+
+        mockMvc.perform(put("/api/atendimentos-restritos/{id}", id)
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(update)))
+                .andExpect(status().isUnprocessableContent());
+        update.put("horario", "09:15");
 
         mockMvc.perform(put("/api/atendimentos-restritos/{id}", id)
                         .header("Authorization", bearer(adminToken))
@@ -161,32 +177,31 @@ class AtendimentoRestritoHttpIntegrationTests {
     }
 
     @Test
-    void deveValidarPessoaTipoDataCamposEPeriodo() throws Exception {
-        long tipoId = cadastrarTipo("Psicossocial");
+    void deveValidarPessoaDataCamposEPeriodo() throws Exception {
         Fisica inativa = pessoa("Pessoa Inativa", "39053344705", false, null, null, null);
 
         mockMvc.perform(post("/api/atendimentos-restritos")
                         .header("Authorization", bearer(adminToken)).header("Idempotency-Key", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(atendimento(inativa.getId(), tipoId, "2026-11-21", "10:00", "Relato", null))))
+                        .content(json(atendimento(inativa.getId(), "2026-11-22", "12:05", "Relato", null))))
                 .andExpect(status().isUnprocessableContent());
 
         mockMvc.perform(post("/api/atendimentos-restritos")
                         .header("Authorization", bearer(adminToken)).header("Idempotency-Key", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(atendimento(999999L, tipoId, "2026-11-21", "10:00", "Relato", null))))
+                        .content(json(atendimento(999999L, "2026-11-22", "12:05", "Relato", null))))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(post("/api/atendimentos-restritos")
                         .header("Authorization", bearer(adminToken)).header("Idempotency-Key", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(atendimento(pessoaAtendida.getId(), tipoId, "2026-11-23", "10:00", "Relato", null))))
-                .andExpect(status().isUnprocessableContent());
+                        .content(json(atendimento(pessoaAtendida.getId(), "2026-11-23", "10:00", "Relato", null))))
+                .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/atendimentos-restritos")
                         .header("Authorization", bearer(adminToken)).header("Idempotency-Key", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(atendimento(pessoaAtendida.getId(), tipoId, "2026-11-21", "10:00", " ", null))))
+                        .content(json(atendimento(pessoaAtendida.getId(), "2026-11-22", "12:05", " ", null))))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/atendimentos-restritos?dataInicio=2026-11-22&dataFim=2026-11-01")
@@ -196,13 +211,59 @@ class AtendimentoRestritoHttpIntegrationTests {
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(patch("/api/tipos-atendimento-restrito/{id}/inativar", tipoId)
-                        .header("Authorization", bearer(adminToken))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deveRejeitarPassadoFamiliaAusenteEInconsistente() throws Exception {
+        Fisica avulsa = pessoa("Colaboradora avulsa", "39053344705", true, null, null, Perfil.COLABORADOR);
+        Map<String, Object> request = atendimento(pessoaAtendida.getId(), "2026-11-21", "18:00", "Relato", null);
+        esperarCadastroInvalido(request, 422);
+        request.put("data", "2026-11-22");
+        request.put("horario", "11:59");
+        esperarCadastroInvalido(request, 422);
+        request.put("horario", "12:00");
+        request.put("familiaId", 999999L);
+        esperarCadastroInvalido(request, 422);
+        request.remove("familiaId");
+        request.put("pessoaId", avulsa.getId());
+        esperarCadastroInvalido(request, 422);
+        request.put("pessoaId", pessoaAtendida.getId());
+        request.put("horario", "25:00");
+        esperarCadastroInvalido(request, 400);
+        request.put("horario", "12:01");
+        request.put("data", "2026-11-31");
+        esperarCadastroInvalido(request, 400);
+    }
+
+    @Test
+    void devePesquisarSomenteIntegrantesPorNomeOuCpf() throws Exception {
+        Fisica integrante = pessoa("Integrante Souza", "39053344705", true, null, null, Perfil.COLABORADOR);
+        integrante.setFamilia(familia("Família aprovada", AvaliacaoFamilia.APROVADA));
+        pessoa("Integrante avulsa", "93541134780", true, null, null, null);
+
+        mockMvc.perform(get("/api/atendimentos-restritos/pessoas").param("busca", "Integrante")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].familiaNome").value("Família aprovada"));
+        mockMvc.perform(get("/api/atendimentos-restritos/pessoas").param("busca", "111.444.777-35")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].familiaNome").value("Família em avaliação"));
+    }
+
+    private Familia familia(String nome, AvaliacaoFamilia avaliacao) {
+        Familia familia = new Familia();
+        familia.setNome(nome);
+        familia.setStatus(true);
+        familia.setAvaliacao(avaliacao);
+        return familiaRepository.save(familia);
+    }
+
+    private void esperarCadastroInvalido(Map<String, Object> request, int codigo) throws Exception {
         mockMvc.perform(post("/api/atendimentos-restritos")
                         .header("Authorization", bearer(adminToken)).header("Idempotency-Key", UUID.randomUUID())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(atendimento(pessoaAtendida.getId(), tipoId, "2026-11-21", "10:00", "Relato", null))))
-                .andExpect(status().isUnprocessableContent());
+                        .contentType(MediaType.APPLICATION_JSON).content(json(request)))
+                .andExpect(status().is(codigo));
     }
 
     @Test
@@ -217,8 +278,8 @@ class AtendimentoRestritoHttpIntegrationTests {
         mockMvc.perform(get("/api/atendimentos-restritos")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/atendimentos-restritos").header("Authorization", bearer(gestao)))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/tipos-atendimento-restrito").header("Authorization", bearer(gestao)))
-                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/tipos-atendimento-restrito").header("Authorization", bearer(adminToken)))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/tipos-atendimento-restrito").header("Authorization", bearer(gestao))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Tipo\"}"))
                 .andExpect(status().isForbidden());
@@ -226,14 +287,26 @@ class AtendimentoRestritoHttpIntegrationTests {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/atendimentos-restritos").header("Authorization", bearer(professor)))
                 .andExpect(status().isForbidden());
-    }
-
-    private long cadastrarTipo(String nome) throws Exception {
-        String response = mockMvc.perform(post("/api/tipos-atendimento-restrito")
-                        .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("nome", nome, "descricao", "Descrição"))))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(response).get("id").asLong();
+        long id = cadastrarAtendimento(atendimento(pessoaAtendida.getId(), "2026-11-23", "10:00",
+                "Relato de teste", null), UUID.randomUUID().toString(), gestao);
+        for (String sufixo : new String[]{"/pessoas", "/" + id, "/" + id + "/versoes", "/" + id + "/auditoria"}) {
+            String caminho = "/api/atendimentos-restritos" + sufixo;
+            mockMvc.perform(get(caminho).header("Authorization", bearer(adminToken))).andExpect(status().isOk());
+            mockMvc.perform(get(caminho).header("Authorization", bearer(gestao))).andExpect(status().isOk());
+            mockMvc.perform(get(caminho)).andExpect(status().isUnauthorized());
+            for (String bloqueado : new String[]{colaborador, professor}) {
+                mockMvc.perform(get(caminho).header("Authorization", bearer(bloqueado)))
+                        .andExpect(status().isForbidden())
+                        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Relato de teste"))));
+            }
+        }
+        for (String bloqueado : new String[]{colaborador, professor}) {
+            mockMvc.perform(post("/api/atendimentos-restritos").header("Authorization", bearer(bloqueado)))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put("/api/atendimentos-restritos/{id}", id).header("Authorization", bearer(bloqueado)))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     private long cadastrarAtendimento(Map<String, Object> request, String key, String token) throws Exception {
@@ -244,11 +317,10 @@ class AtendimentoRestritoHttpIntegrationTests {
         return objectMapper.readTree(response).get("id").asLong();
     }
 
-    private Map<String, Object> atendimento(Long pessoaId, Long tipoId, String data, String horario,
+    private Map<String, Object> atendimento(Long pessoaId, String data, String horario,
                                             String relato, String observacoes) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("pessoaId", pessoaId);
-        request.put("tipoId", tipoId);
         request.put("data", data);
         request.put("horario", horario);
         request.put("relato", relato);

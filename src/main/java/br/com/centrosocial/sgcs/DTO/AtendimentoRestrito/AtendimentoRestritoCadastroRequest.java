@@ -9,7 +9,7 @@ import java.time.LocalTime;
 
 public record AtendimentoRestritoCadastroRequest(
         @NotNull(message = "A pessoa é obrigatória.") Long pessoaId,
-        @NotNull(message = "O tipo de atendimento é obrigatório.") Long tipoId,
+        Long familiaId,
         @NotNull(message = "A data é obrigatória.") LocalDate data,
         @NotNull(message = "O horário é obrigatório.") LocalTime horario,
         @NotBlank(message = "O relato é obrigatório.")

@@ -40,12 +40,11 @@ public class AtendimentoRestritoController {
     @GetMapping
     public PaginaResponse<AtendimentoRestritoResumoResponse> listar(
             @RequestParam(required = false) String busca,
-            @RequestParam(required = false) Long tipoId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
-        return service.listar(busca, tipoId, dataInicio, dataFim, page, size);
+        return service.listar(busca, dataInicio, dataFim, page, size);
     }
 
     @GetMapping("/pessoas")

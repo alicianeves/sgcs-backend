@@ -42,7 +42,7 @@ public interface FisicaRepository extends JpaRepository<Fisica, Long> {
 
     @Query(value = """
             select f from Fisica f
-            left join fetch f.familia familia
+            join fetch f.familia familia
             where f.status = true
               and (:busca is null or lower(f.nome) like lower(concat('%', :busca, '%'))
                    or (:documento is not null and f.cpf like concat('%', :documento, '%')))
@@ -50,6 +50,7 @@ public interface FisicaRepository extends JpaRepository<Fisica, Long> {
             """,
             countQuery = """
             select count(f) from Fisica f
+            join f.familia
             where f.status = true
               and (:busca is null or lower(f.nome) like lower(concat('%', :busca, '%'))
                    or (:documento is not null and f.cpf like concat('%', :documento, '%')))

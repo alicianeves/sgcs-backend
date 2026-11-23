@@ -7,7 +7,6 @@ import java.time.LocalTime;
 public record AtendimentoRestritoResponse(
         Long id,
         PessoaAtendimentoRestritoResponse pessoa,
-        TipoAtendimentoRestritoResponse tipo,
         LocalDate data,
         LocalTime horario,
         String relato,

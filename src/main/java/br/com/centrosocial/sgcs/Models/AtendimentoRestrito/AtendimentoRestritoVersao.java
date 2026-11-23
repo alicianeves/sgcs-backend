@@ -28,8 +28,8 @@ public class AtendimentoRestritoVersao {
     @Column(name = "numero_versao", nullable = false, updatable = false)
     private Long numeroVersao;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "tipo_id", nullable = false, updatable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tipo_id", updatable = false)
     private TipoAtendimentoRestrito tipo;
 
     @Column(name = "data_hora_atendimento", nullable = false, updatable = false)

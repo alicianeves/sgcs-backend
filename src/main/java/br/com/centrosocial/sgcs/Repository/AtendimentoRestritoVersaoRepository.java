@@ -8,9 +8,11 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface AtendimentoRestritoVersaoRepository extends JpaRepository<AtendimentoRestritoVersao, Long> {
+    java.util.Optional<AtendimentoRestritoVersao> findByAtendimentoIdAndNumeroVersao(Long atendimentoId, Long numeroVersao);
+
     @Query("""
             select v from AtendimentoRestritoVersao v
-            join fetch v.tipo
+            left join fetch v.tipo
             join fetch v.alteradoPor
             where v.atendimento.id = :atendimentoId
             order by v.numeroVersao desc

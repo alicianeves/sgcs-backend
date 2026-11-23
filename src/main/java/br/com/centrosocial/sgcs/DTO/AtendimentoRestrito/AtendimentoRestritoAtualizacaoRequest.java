@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 public record AtendimentoRestritoAtualizacaoRequest(
-        @NotNull(message = "O tipo de atendimento é obrigatório.") Long tipoId,
         @NotNull(message = "A data é obrigatória.") LocalDate data,
         @NotNull(message = "O horário é obrigatório.") LocalTime horario,
         @NotBlank(message = "O relato é obrigatório.")

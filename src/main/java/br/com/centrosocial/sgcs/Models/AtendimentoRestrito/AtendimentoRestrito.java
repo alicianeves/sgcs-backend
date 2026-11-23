@@ -29,8 +29,8 @@ public class AtendimentoRestrito {
     @JoinColumn(name = "fisica_id", nullable = false, updatable = false)
     private Fisica pessoa;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "tipo_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tipo_id")
     private TipoAtendimentoRestrito tipo;
 
     @Column(name = "data_hora_atendimento", nullable = false)
