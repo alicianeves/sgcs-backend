@@ -436,11 +436,10 @@ futura operação de montagem. Produtos do Brechó não são aceitos.
 ## Atendimentos confidenciais
 
 O novo módulo é independente do atendimento assistencial de Idosas. Administrador e
-Atendimento/Gestão podem consultar e editar registros; somente Administrador gerencia o
-catálogo de tipos.
+Atendimento/Gestão podem consultar e editar registros. O novo atendimento exige uma Pessoa Física ativa vinculada a uma família e aceita o minuto atual ou um horário futuro no fuso institucional.
 
 ```text
-GET  /api/atendimentos-restritos?busca=&tipoId=&dataInicio=&dataFim=&page=0&size=12
+GET  /api/atendimentos-restritos?busca=&dataInicio=&dataFim=&page=0&size=12
 GET  /api/atendimentos-restritos/pessoas?busca=&limit=20
 GET  /api/atendimentos-restritos/{id}
 POST /api/atendimentos-restritos

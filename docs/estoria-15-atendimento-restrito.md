@@ -7,7 +7,7 @@ ficha assistencial de Idoso (`Atendimento`) e não altera os endpoints existente
 `/api/atendimentos`.
 
 Somente os perfis `ADMINISTRADOR` e `ATENDIMENTO_GESTAO` podem consultar e editar os
-registros. O catálogo de tipos é gerenciado exclusivamente por `ADMINISTRADOR`.
+registros.
 
 ## Modelo implementado
 
@@ -40,7 +40,8 @@ classDiagram
 
   Fisica "1" <-- "0..*" AtendimentoRestrito : pessoa atendida
   Fisica "1" <-- "0..*" AtendimentoRestrito : autor original
-  TipoAtendimentoRestrito "1" <-- "0..*" AtendimentoRestrito
+  TipoAtendimentoRestrito "0..1" <-- "0..*" AtendimentoRestrito : referência legada
+  Familia "0..1" <-- "0..*" Fisica : vínculo atual
   AtendimentoRestrito "1" *-- "1..*" AtendimentoRestritoVersao
   AtendimentoRestrito "0..1" <-- "0..*" AuditoriaAtendimentoRestrito
   Fisica "1" <-- "0..*" AuditoriaAtendimentoRestrito : ator
@@ -50,14 +51,15 @@ classDiagram
 erDiagram
   FISICA ||--o{ ATENDIMENTO_RESTRITO : recebe
   FISICA ||--o{ ATENDIMENTO_RESTRITO : cria
-  TIPO_ATENDIMENTO_RESTRITO ||--o{ ATENDIMENTO_RESTRITO : classifica
+  FAMILIA o|--o{ FISICA : compoe
+  TIPO_ATENDIMENTO_RESTRITO o|--o{ ATENDIMENTO_RESTRITO : legado
+  TIPO_ATENDIMENTO_RESTRITO o|--o{ ATENDIMENTO_RESTRITO_VERSAO : legado
   ATENDIMENTO_RESTRITO ||--|{ ATENDIMENTO_RESTRITO_VERSAO : possui
   ATENDIMENTO_RESTRITO o|--o{ AUDITORIA_ATENDIMENTO_RESTRITO : referencia
   FISICA ||--o{ AUDITORIA_ATENDIMENTO_RESTRITO : executa
 ```
 
-A família é apenas contexto derivado do relacionamento atual de `Fisica`; não existe uma
-FK redundante na tabela de atendimento restrito.
+A família exibida é derivada de `Fisica.familia`. Uma alteração desse vínculo pode mudar a família exibida em registros antigos. A V16 torna opcionais as duas referências ao catálogo e preserva o catálogo, as chaves estrangeiras e todos os dados legados.
 
 ## Proteção do conteúdo
 
@@ -104,9 +106,9 @@ sequenceDiagram
 ```
 
 - Pessoa e autor original são imutáveis.
-- Pessoa nova deve ser Física e ativa.
-- Tipo inativo já vinculado pode ser mantido, mas não escolhido como novo vínculo.
-- Data e horário futuros no fuso `America/Sao_Paulo` retornam `422`.
+- O cadastro exige Pessoa Física ativa e vinculada a uma família. A avaliação da família e o perfil da pessoa atendida não afetam a elegibilidade. Se o cliente informar `familiaId`, o backend confirma a correspondência com o vínculo atual.
+- O formulário e a API de atendimento dispensam tipos. As rotas do catálogo foram desativadas.
+- Novo atendimento ou remarcação aceita o minuto atual e horários futuros no relógio institucional (`America/Sao_Paulo` por padrão). Uma data ou minuto passado retorna `422`. Correções de conteúdo podem manter um horário histórico.
 - Edição exige motivo e a versão lida pelo cliente; concorrência retorna `409`.
 - Não existe exclusão, inativação, exportação ou anexos para o atendimento.
 - Auditoria armazena somente operação, resultado, ator, horário, correlação e código
@@ -115,21 +117,32 @@ sequenceDiagram
 ## Contrato REST
 
 ```text
-GET  /api/atendimentos-restritos?busca=&tipoId=&dataInicio=&dataFim=&page=0&size=12
+GET  /api/atendimentos-restritos?busca=&dataInicio=&dataFim=&page=0&size=12
 GET  /api/atendimentos-restritos/pessoas?busca=&limit=20
 GET  /api/atendimentos-restritos/{id}
 POST /api/atendimentos-restritos                    (Idempotency-Key obrigatório)
 PUT  /api/atendimentos-restritos/{id}
 GET  /api/atendimentos-restritos/{id}/versoes
 GET  /api/atendimentos-restritos/{id}/auditoria
-
-GET   /api/tipos-atendimento-restrito?busca=&status=
-GET   /api/tipos-atendimento-restrito/{id}
-POST  /api/tipos-atendimento-restrito
-PUT   /api/tipos-atendimento-restrito/{id}
-PATCH /api/tipos-atendimento-restrito/{id}/inativar
-PATCH /api/tipos-atendimento-restrito/{id}/reativar
 ```
 
 A listagem é paginada (máximo 100 itens) e ordenada por data/hora e ID decrescentes.
 O resumo não possui campos confidenciais.
+
+## Fluxo da interface
+
+**Novo atendimento** → **Pessoa Física** (busca por nome ou CPF, com família) → **Data do atendimento** e **Horário** → **Relato** e **Observações** → **Registrar atendimento**. A consulta permanece disponível no card, com abas de versões e auditoria.
+
+O formulário usa o calendário do SGCS. Para o dia atual, o campo de horário usa o
+minuto corrente como limite. Na edição, a data e o horário antigos continuam
+visíveis e são preservados quando somente o conteúdo for corrigido.
+
+```text
+Novo atendimento
+  Pessoa Física *  [Pesquisar por nome ou CPF]
+  Família          [Exibida conforme a pessoa selecionada]
+  Data *           [dd/mm/aaaa]       Horário * [hh:mm]
+  Relato *         [                                 ]
+  Observações      [                                 ]
+                           [Cancelar] [Registrar atendimento]
+```
