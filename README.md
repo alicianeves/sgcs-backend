@@ -456,7 +456,9 @@ bytes e defina `CONFIDENTIAL_DATA_KEY_V1`. Um modelo sem valor real está em
 
 ```powershell
 $bytes = New-Object byte[] 32
-[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$rng.Dispose()
 $env:CONFIDENTIAL_DATA_KEY_V1 = [Convert]::ToBase64String($bytes)
 docker compose up --build -d
 ```
