@@ -81,3 +81,26 @@ Estornar doação?
 Identificação e valor original | Aviso de preservação do lançamento
 Justificativa obrigatória                        [Cancelar] [Confirmar estorno]
 ```
+
+## Consulta do Caixa
+
+**Financeiro > Caixa** apresenta o saldo registrado, as entradas, as saídas e os estornos.
+Os indicadores consideram todo o histórico registrado. O filtro por datas afeta
+somente o extrato. Saldo registrado zero indica ausência de efeito líquido nos
+movimentos do SGCS e não estabelece quanto dinheiro a instituição possuía antes
+da implantação. Se a instituição aprovar um saldo inicial, ele deve ser
+registrado uma única vez, como movimento de implantação com valor, data efetiva,
+responsável e referência à aprovação.
+
+`GET /api/caixa` é uma consulta para Administrador e Atendimento/Gestão. Aceita
+`dataInicio` e `dataFim` inclusivas sobre a data efetiva, além de `page` e
+`size` (20 por padrão, até 100). O extrato ordena por data efetiva e ID
+decrescentes e mostra origem, registro de origem, valor, autor, data de registro
+e referência ao movimento original quando for estorno.
+
+O serviço de movimentações grava entradas e estornos dentro da mesma transação
+da doação. A V17 continua garantindo referências e valores entre doação e
+movimento. O cálculo usa a categoria e o efeito no saldo definidos por natureza.
+As futuras origens deverão acrescentar seus próprios vínculos e regras nesse
+mesmo razão, quando suas respectivas estórias forem implementadas. Nesta etapa,
+somente doações e seus estornos geram movimentos.
