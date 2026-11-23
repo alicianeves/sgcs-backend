@@ -433,6 +433,12 @@ entrega ainda não existem neste módulo. O campo legado de disponibilidade dos 
 não faz parte da API e ajustes de composição emergencial serão responsabilidade da
 futura operação de montagem. Produtos do Brechó não são aceitos.
 
+## Doações financeiras
+
+Registra doações recebidas e suas entradas no caixa institucional. Administrador e
+Atendimento/Gestão podem consultar, registrar e estornar. Consulte o
+[contrato e os diagramas da Estória 19](docs/estoria-19-doacao-financeira.md).
+
 ## Atendimentos confidenciais
 
 O novo módulo é independente do atendimento assistencial de Idosas. Administrador e
