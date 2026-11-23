@@ -201,6 +201,36 @@ class DoacaoFinanceiraHttpIntegrationTests {
     }
 
     @Test
+    void consultaCaixaComSaldoGlobalEExtratoFiltrado() throws Exception {
+        long id = id(cadastrar(admin, "entrada-extrato", corpo("ANONIMA", "1000.00")).andExpect(status().isCreated()));
+        estornar(gestao, id, "Correção de lançamento").andExpect(status().isOk());
+        cadastrar(admin, "nova-entrada", corpo("ANONIMA", "100.00")).andExpect(status().isCreated());
+
+        String caixa = "/api/caixa";
+        mvc.perform(get(caixa).header("Authorization", auth(gestao)).param("dataInicio", "2026-11-22")
+                        .param("dataFim", "2026-11-22").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoRegistrado").value("100.00"))
+                .andExpect(jsonPath("$.entradas").value("1100.00"))
+                .andExpect(jsonPath("$.estornos").value("1000.00"))
+                .andExpect(jsonPath("$.totalMovimentos").value(1))
+                .andExpect(jsonPath("$.movimentos[0].natureza").value("ESTORNO"))
+                .andExpect(jsonPath("$.movimentos[0].origem").value("DOACAO_FINANCEIRA"))
+                .andExpect(jsonPath("$.movimentos[0].registroOrigemId").value(id))
+                .andExpect(jsonPath("$.movimentos[0].movimentoOriginalId").isNumber());
+        mvc.perform(get(caixa).header("Authorization", auth(admin)).param("size", "1").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalPaginas").value(3))
+                .andExpect(jsonPath("$.movimentos[0].natureza").value("ENTRADA"))
+                .andExpect(jsonPath("$.movimentos[0].valor").value("100.00"));
+        mvc.perform(get(caixa).header("Authorization", auth(admin)).param("dataInicio", "2026-11-23")
+                        .param("dataFim", "2026-11-22")).andExpect(status().isBadRequest());
+        mvc.perform(get(caixa).header("Authorization", auth(colaborador))).andExpect(status().isForbidden());
+        mvc.perform(get(caixa).header("Authorization", auth(professor))).andExpect(status().isForbidden());
+        mvc.perform(get(caixa)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void protegeTodasAsRotasPorPerfil() throws Exception {
         long id = id(cadastrar(admin, "protegida", corpo("ANONIMA", "1")).andExpect(status().isCreated()));
         mvc.perform(get(URL)).andExpect(status().isUnauthorized());

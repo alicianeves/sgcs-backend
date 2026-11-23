@@ -24,17 +24,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DoacaoFinanceiraService {
     private final DoacaoFinanceiraRepository doacoes;
-    private final MovimentoRepository movimentos;
-    private final CaixaRepository caixas;
+    private final MovimentoService movimentos;
     private final PessoaRepository pessoas;
     private final FisicaRepository fisicas;
     private final Clock relogio;
 
-    public DoacaoFinanceiraService(DoacaoFinanceiraRepository doacoes, MovimentoRepository movimentos,
-            CaixaRepository caixas, PessoaRepository pessoas, FisicaRepository fisicas, Clock relogio) {
+    public DoacaoFinanceiraService(DoacaoFinanceiraRepository doacoes, MovimentoService movimentos,
+            PessoaRepository pessoas, FisicaRepository fisicas, Clock relogio) {
         this.doacoes = doacoes;
         this.movimentos = movimentos;
-        this.caixas = caixas;
         this.pessoas = pessoas;
         this.fisicas = fisicas;
         this.relogio = relogio;
@@ -110,11 +108,9 @@ public class DoacaoFinanceiraService {
             throw new IllegalArgumentException("O doador não corresponde ao tipo informado.");
         }
 
-        Caixa caixa = caixas.findById(Caixa.INSTITUCIONAL)
-                .orElseThrow(() -> new IllegalStateException("Caixa institucional indisponível."));
         var doacao = doacoes.save(new DoacaoFinanceira(dados.tipoDoador(), pessoa, valor, dados.dataRecebimento(),
                 dados.formaRecebimento(), descricao, observacoes, ator, agora, chave, resumo));
-        movimentos.saveAndFlush(Movimento.entrada(caixa, doacao));
+        movimentos.registrarEntradaDoacao(doacao);
         return new Registro(detalhe(doacao), true);
     }
 
@@ -127,18 +123,15 @@ public class DoacaoFinanceiraService {
             throw new ConflictException("Esta doação já foi estornada.");
         }
 
-        Movimento entrada = movimentos.findByDoacaoIdOrderByIdAsc(id).stream()
-                .filter(m -> m.getNatureza() == Movimento.Natureza.ENTRADA_DOACAO)
-                .findFirst().orElseThrow(() -> new IllegalStateException("Entrada financeira indisponível."));
         Fisica ator = fisicas.findById(atorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Responsável não encontrado."));
-        movimentos.saveAndFlush(entrada.estorno(ator, LocalDateTime.now(relogio), motivo));
+        movimentos.registrarEstornoDoacao(id, ator, LocalDateTime.now(relogio), motivo);
         doacao.confirmarEstorno();
         return detalhe(doacao);
     }
 
     private Detalhe detalhe(DoacaoFinanceira doacao) {
-        var lancamentos = movimentos.findByDoacaoIdOrderByIdAsc(doacao.getId());
+        var lancamentos = movimentos.movimentosDaDoacao(doacao.getId());
         Lancamento entrada = lancamentos.stream().filter(m -> m.getNatureza() == Movimento.Natureza.ENTRADA_DOACAO)
                 .map(this::lancamento).findFirst().orElseThrow(() -> new IllegalStateException("Entrada financeira indisponível."));
         Lancamento estorno = lancamentos.stream().filter(m -> m.getNatureza() == Movimento.Natureza.ESTORNO_DOACAO)

@@ -8,7 +8,27 @@ import java.time.LocalDateTime;
 
 @Entity
 public class Movimento {
-    public enum Natureza { ENTRADA_DOACAO, ESTORNO_DOACAO }
+    public enum Tipo { ENTRADA, SAIDA, ESTORNO }
+    public enum Origem { DOACAO_FINANCEIRA }
+
+    public enum Natureza {
+        ENTRADA_DOACAO(Tipo.ENTRADA, Origem.DOACAO_FINANCEIRA, true),
+        ESTORNO_DOACAO(Tipo.ESTORNO, Origem.DOACAO_FINANCEIRA, false);
+
+        private final Tipo tipo;
+        private final Origem origem;
+        private final boolean credito;
+
+        Natureza(Tipo tipo, Origem origem, boolean credito) {
+            this.tipo = tipo;
+            this.origem = origem;
+            this.credito = credito;
+        }
+
+        public Tipo tipo() { return tipo; }
+        public Origem origem() { return origem; }
+        public BigDecimal efeitoNoSaldo(BigDecimal valor) { return credito ? valor : valor.negate(); }
+    }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -60,6 +80,7 @@ public class Movimento {
         return new Movimento(caixa, doacao, Natureza.ESTORNO_DOACAO, agora.toLocalDate(), ator, agora, this, motivo);
     }
     public Long getId() { return id; }
+    public Long getDoacaoId() { return doacao.getId(); }
     public Caixa getCaixa() { return caixa; }
     public Natureza getNatureza() { return natureza; }
     public BigDecimal getValor() { return valor; }
