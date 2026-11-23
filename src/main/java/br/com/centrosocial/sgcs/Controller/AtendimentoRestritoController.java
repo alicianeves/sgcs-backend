@@ -8,6 +8,7 @@ import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoVersa
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AuditoriaAtendimentoRestritoResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PaginaResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PessoaAtendimentoRestritoResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentosPorPessoaResponse;
 import br.com.centrosocial.sgcs.Service.AtendimentoRestritoService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -45,6 +46,25 @@ public class AtendimentoRestritoController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
         return service.listar(busca, dataInicio, dataFim, page, size);
+    }
+
+    @GetMapping("/agrupados")
+    public PaginaResponse<AtendimentosPorPessoaResponse> listarAgrupados(
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        return service.listarAgrupados(busca, dataInicio, dataFim, page, size);
+    }
+
+    @GetMapping("/pessoas/{pessoaId}/historico")
+    public PaginaResponse<AtendimentoRestritoResumoResponse> listarHistorico(
+            @PathVariable Long pessoaId,
+            @RequestParam(defaultValue = "false") boolean antigosPrimeiro,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        return service.listarHistorico(pessoaId, antigosPrimeiro, page, size);
     }
 
     @GetMapping("/pessoas")

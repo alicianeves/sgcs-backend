@@ -8,6 +8,7 @@ import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentoRestritoVersa
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AuditoriaAtendimentoRestritoResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PaginaResponse;
 import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.PessoaAtendimentoRestritoResponse;
+import br.com.centrosocial.sgcs.DTO.AtendimentoRestrito.AtendimentosPorPessoaResponse;
 import br.com.centrosocial.sgcs.Exception.BusinessException;
 import br.com.centrosocial.sgcs.Exception.ConflictException;
 import br.com.centrosocial.sgcs.Exception.ResourceNotFoundException;
@@ -64,9 +65,7 @@ public class AtendimentoRestritoService {
                                                                     LocalDate dataInicio, LocalDate dataFim,
                                                                     int page, int size) {
         validarPaginacao(page, size);
-        if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim)) {
-            throw new BusinessException("A data inicial não pode ser posterior à data final.");
-        }
+        validarPeriodo(dataInicio, dataFim);
         LocalDateTime inicio = dataInicio == null ? null : dataInicio.atStartOfDay();
         LocalDateTime fimExclusivo = dataFim == null ? null : dataFim.plusDays(1).atStartOfDay();
         PageRequest pageable = PageRequest.of(page, size,
@@ -75,6 +74,34 @@ public class AtendimentoRestritoService {
                 .buscar(normalizarBusca(busca), inicio, fimExclusivo, pageable)
                 .map(this::toResumo);
         return PaginaResponse.from(result);
+    }
+
+    @Transactional(readOnly = true)
+    public PaginaResponse<AtendimentosPorPessoaResponse> listarAgrupados(
+            String busca, LocalDate dataInicio, LocalDate dataFim, int page, int size) {
+        validarPaginacao(page, size);
+        validarPeriodo(dataInicio, dataFim);
+        return PaginaResponse.from(repository.buscarAgrupados(normalizarBusca(busca),
+                dataInicio == null ? null : dataInicio.atStartOfDay(),
+                dataFim == null ? null : dataFim.plusDays(1).atStartOfDay(), PageRequest.of(page, size)));
+    }
+
+    @Transactional(readOnly = true)
+    public PaginaResponse<AtendimentoRestritoResumoResponse> listarHistorico(
+            Long pessoaId, boolean antigosPrimeiro, int page, int size) {
+        validarPaginacao(page, size);
+        if (!fisicaRepository.existsById(pessoaId)) {
+            throw new ResourceNotFoundException("Pessoa Física não encontrada.");
+        }
+        Sort.Direction direcao = antigosPrimeiro ? Sort.Direction.ASC : Sort.Direction.DESC;
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(direcao, "dataHoraAtendimento", "id"));
+        return PaginaResponse.from(repository.buscarHistorico(pessoaId, pageable).map(this::toResumo));
+    }
+
+    private void validarPeriodo(LocalDate dataInicio, LocalDate dataFim) {
+        if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim)) {
+            throw new BusinessException("A data inicial não pode ser posterior à data final.");
+        }
     }
 
     @Transactional(readOnly = true)

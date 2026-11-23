@@ -289,7 +289,7 @@ class AtendimentoRestritoHttpIntegrationTests {
                 .andExpect(status().isForbidden());
         long id = cadastrarAtendimento(atendimento(pessoaAtendida.getId(), "2026-11-23", "10:00",
                 "Relato de teste", null), UUID.randomUUID().toString(), gestao);
-        for (String sufixo : new String[]{"/pessoas", "/" + id, "/" + id + "/versoes", "/" + id + "/auditoria"}) {
+        for (String sufixo : new String[]{"/agrupados", "/pessoas", "/pessoas/" + pessoaAtendida.getId() + "/historico", "/" + id, "/" + id + "/versoes", "/" + id + "/auditoria"}) {
             String caminho = "/api/atendimentos-restritos" + sufixo;
             mockMvc.perform(get(caminho).header("Authorization", bearer(adminToken))).andExpect(status().isOk());
             mockMvc.perform(get(caminho).header("Authorization", bearer(gestao))).andExpect(status().isOk());
@@ -307,6 +307,53 @@ class AtendimentoRestritoHttpIntegrationTests {
             mockMvc.perform(put("/api/atendimentos-restritos/{id}", id).header("Authorization", bearer(bloqueado)))
                     .andExpect(status().isForbidden());
         }
+    }
+
+    @Test
+    void devePaginarPessoasAgrupadasEConsultarTodosOsEncontrosDaPessoa() throws Exception {
+        Fisica homonima = pessoa(pessoaAtendida.getNome(), "39053344705", true, null, null, null);
+        homonima.setFamilia(pessoaAtendida.getFamilia());
+        Long pessoaId = pessoaAtendida.getId();
+        long primeiro = cadastrarAtendimento(atendimento(pessoaId, "2026-11-23", "10:00",
+                "Primeiro relato", null), UUID.randomUUID().toString(), adminToken);
+        cadastrarAtendimento(atendimento(homonima.getId(), "2026-11-23", "14:00",
+                "Relato da homônima", null), UUID.randomUUID().toString(), adminToken);
+        long ultimo = cadastrarAtendimento(atendimento(pessoaId, "2026-11-24", "15:00",
+                "Último relato", null), UUID.randomUUID().toString(), adminToken);
+
+        String grupos = "/api/atendimentos-restritos/agrupados";
+        mockMvc.perform(get(grupos).param("size", "1").param("busca", "ATENDIDA")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.conteudo.length()").value(1))
+                .andExpect(jsonPath("$.conteudo[0].pessoaId").value(pessoaId))
+                .andExpect(jsonPath("$.conteudo[0].quantidadeAtendimentos").value(2))
+                .andExpect(jsonPath("$.conteudo[0].ultimoAtendimento").value("2026-11-24T15:00:00"))
+                .andExpect(jsonPath("$.conteudo[0].relato").doesNotExist());
+        mockMvc.perform(get(grupos).param("size", "1").param("page", "1")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[0].pessoaId").value(homonima.getId()))
+                .andExpect(jsonPath("$.conteudo[0].quantidadeAtendimentos").value(1));
+        mockMvc.perform(get(grupos).param("dataInicio", "2026-11-24").param("dataFim", "2026-11-24")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.conteudo[0].pessoaId").value(pessoaId))
+                .andExpect(jsonPath("$.conteudo[0].quantidadeAtendimentos").value(1));
+
+        String historico = "/api/atendimentos-restritos/pessoas/{pessoaId}/historico";
+        mockMvc.perform(get(historico, pessoaId).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.conteudo[0].id").value(ultimo))
+                .andExpect(jsonPath("$.conteudo[1].id").value(primeiro))
+                .andExpect(jsonPath("$.conteudo[0].relato").doesNotExist())
+                .andExpect(jsonPath("$.conteudo[0].observacoes").doesNotExist());
+        mockMvc.perform(get(historico, pessoaId).param("antigosPrimeiro", "true")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.conteudo[0].id").value(primeiro));
     }
 
     private long cadastrarAtendimento(Map<String, Object> request, String key, String token) throws Exception {
